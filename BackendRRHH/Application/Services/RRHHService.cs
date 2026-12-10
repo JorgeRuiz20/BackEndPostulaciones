@@ -1,0 +1,426 @@
+using BackendRRHH.Application.DTOs;
+using BackendRRHH.Application.Ports.Inbound;
+using BackendRRHH.Application.Ports.Outbound;
+using BackendRRHH.Domain.Entities;
+using BackendRRHH.Domain.Enums;
+using BackendRRHH.Domain.Exceptions;
+using BackendRRHH.Domain.Services;
+
+namespace BackendRRHH.Application.Services;
+
+public class RRHHService : IRRHHUseCase
+{
+    private readonly IPostulanteRepository _postulanteRepo;
+    private readonly IEvaluacionRepository _evaluacionRepo;
+    private readonly ICatalogoPruebasRepository _catalogoRepo;
+    private readonly IEmailService _emailService;
+
+    public RRHHService(
+        IPostulanteRepository postulanteRepo,
+        IEvaluacionRepository evaluacionRepo,
+        ICatalogoPruebasRepository catalogoRepo,
+        IEmailService emailService)
+    {
+        _postulanteRepo = postulanteRepo;
+        _evaluacionRepo = evaluacionRepo;
+        _catalogoRepo = catalogoRepo;
+        _emailService = emailService;
+    }
+
+    public async Task<List<PostulanteResumenDto>> ObtenerPostulantesAsync(string? busqueda = null, string? estado = null)
+    {
+        var postulantes = await _postulanteRepo.ObtenerTodosAsync();
+        var evaluacionesPorPostulante = (await _evaluacionRepo.ObtenerTodasAsync()).ToLookup(e => e.PostulanteId);
+        var lista = new List<PostulanteResumenDto>();
+
+        foreach (var p in postulantes)
+        {
+            var evs = evaluacionesPorPostulante[p.Id].ToList();
+            int total = evs.Count;
+            int completadas = evs.Count(e => e.Estado == EstadoEvaluacion.Completado);
+            int enCurso = evs.Count(e => e.Estado == EstadoEvaluacion.EnCurso);
+            int pendientes = evs.Count(e => e.Estado == EstadoEvaluacion.Pendiente);
+
+            string estadoGeneral = "No iniciado";
+            if (total > 0 && completadas == total)
+                estadoGeneral = "Completado";
+            else if (enCurso > 0 || completadas > 0)
+                estadoGeneral = "En proceso";
+
+            var dto = new PostulanteResumenDto
+            {
+                TipoPostulante = p.TipoPostulante, AreaTrabajo = p.AreaTrabajo, FuenteReclutamiento = p.FuenteReclutamiento,
+                FechaNacimiento = p.FechaNacimiento, FormacionAcademica = p.FormacionAcademica, Especialidad = p.Especialidad,
+                Celular = p.Celular, Encargado = p.Encargado ?? "Administrador RR. HH.",
+                FechaInicioEvaluacion = evs.Where(e => e.FechaInicio.HasValue).Select(e => e.FechaInicio).OrderBy(f => f).FirstOrDefault(),
+                Id = p.Id,
+                Dni = p.Dni,
+                NombreCompleto = p.NombreCompleto,
+                Email = p.Email,
+                Puesto = p.Puesto,
+                ProcesoId = p.ProcesoId,
+                TokenAcceso = p.TokenAcceso,
+                EstadoGeneral = estadoGeneral,
+                PruebasPendientes = pendientes,
+                PruebasEnCurso = enCurso,
+                PruebasCompletadas = completadas,
+                TotalPruebas = total,
+                FechaEnvioCorreo = p.FechaEnvioCorreo,
+                EstadoEnvioCorreo = p.EstadoEnvioCorreo,
+                FechaCreacion = p.FechaCreacion
+            };
+
+            lista.Add(dto);
+        }
+
+        // Filtro por búsqueda
+        if (!string.IsNullOrWhiteSpace(busqueda))
+        {
+            var q = busqueda.Trim().ToLower();
+            lista = lista.Where(p =>
+                p.Dni.ToLower().Contains(q) ||
+                p.NombreCompleto.ToLower().Contains(q) ||
+                p.Puesto.ToLower().Contains(q) ||
+                p.Email.ToLower().Contains(q)
+            ).ToList();
+        }
+
+        // Filtro por estado
+        if (!string.IsNullOrWhiteSpace(estado) && estado != "Todos")
+        {
+            lista = lista.Where(p => p.EstadoGeneral.Equals(estado.Trim(), StringComparison.OrdinalIgnoreCase)).ToList();
+        }
+
+        return lista.OrderByDescending(p => p.FechaCreacion).ToList();
+    }
+
+    public async Task<DetallePostulanteDto?> ObtenerDetallePostulanteAsync(Guid postulanteId)
+    {
+        var p = await _postulanteRepo.ObtenerPorIdAsync(postulanteId);
+        if (p == null) return null;
+
+        var evs = await _evaluacionRepo.ObtenerPorPostulanteIdAsync(postulanteId);
+        var (gruposDisc, itemsIc, itemsAnalogias, itemsComprension) = await ObtenerCriteriosCatalogoAsync();
+
+        return new DetallePostulanteDto
+        {
+            TipoPostulante = p.TipoPostulante, AreaTrabajo = p.AreaTrabajo, FuenteReclutamiento = p.FuenteReclutamiento,
+            FechaNacimiento = p.FechaNacimiento, FormacionAcademica = p.FormacionAcademica, Especialidad = p.Especialidad,
+            Id = p.Id,
+            Dni = p.Dni,
+            Nombres = p.Nombres,
+            Apellidos = p.Apellidos,
+            Email = p.Email,
+            Puesto = p.Puesto,
+            ProcesoId = p.ProcesoId,
+            TokenAcceso = p.TokenAcceso,
+            FechaEnvioCorreo = p.FechaEnvioCorreo,
+            Evaluaciones = evs.Select(e =>
+            {
+                var (discRes, icRes, waisRes, resumenCalculado, puntajeCalculado) = CalcularAnalisisEvaluacion(e, gruposDisc, itemsIc, itemsAnalogias, itemsComprension);
+                return new DetalleEvaluacionPostulanteDto
+                {
+                    Id = e.Id,
+                    CodigoPrueba = e.CodigoPrueba,
+                    TituloPrueba = e.TituloPrueba,
+                    TipoPrueba = e.TipoPrueba,
+                    Estado = e.Estado,
+                    MinutosDuracion = e.MinutosDuracion,
+                    MinutosUtilizados = e.MinutosUtilizados,
+                    FechaInicio = e.FechaInicio,
+                    FechaFin = e.FechaFin,
+                    CondicionCierre = e.CondicionFin,
+                    RespuestasJson = e.RespuestasJson,
+                    ResultadoResumen = resumenCalculado ?? e.ResultadoResumen,
+                    PuntajeTotal = puntajeCalculado ?? e.PuntajeTotal,
+                    AnalisisDisc = discRes,
+                    AnalisisDominos = e.TipoPrueba == TipoPrueba.DominosTIG && e.CodigoPrueba == "DOMINOS-TIG2" && e.Estado == EstadoEvaluacion.Completado ? DominosCalculator.Calcular(e.RespuestasJson) : null,
+                    AnalisisInstrucciones = icRes,
+                    AnalisisWais = waisRes
+                };
+            }).ToList()
+        };
+    }
+
+    public async Task<PostulanteResumenDto> CrearPostulanteYAsignarAsync(CrearPostulanteRequest request)
+    {
+        if (string.IsNullOrWhiteSpace(request.Dni))
+            throw new DomainException("El DNI del postulante es obligatorio.");
+
+        var existente = await _postulanteRepo.ObtenerPorDniAsync(request.Dni.Trim());
+        if (existente != null)
+            throw new DomainException($"Ya existe un postulante registrado con el DNI {request.Dni}.");
+
+        if (string.IsNullOrWhiteSpace(request.Nombres) || string.IsNullOrWhiteSpace(request.Apellidos) ||
+            string.IsNullOrWhiteSpace(request.Email) || string.IsNullOrWhiteSpace(request.Puesto))
+            throw new DomainException("Complete nombres, apellidos, correo y puesto.");
+
+        if (request.Dni.Trim().Length > 20 || request.Nombres.Trim().Length > 120 || request.Apellidos.Trim().Length > 120 ||
+            request.Email.Trim().Length > 180 || request.Puesto.Trim().Length > 150 || (request.ProcesoId?.Trim().Length ?? 0) > 80 ||
+            (request.TipoPostulante?.Trim().Length ?? 0) > 30 || (request.AreaTrabajo?.Trim().Length ?? 0) > 150 ||
+            (request.FuenteReclutamiento?.Trim().Length ?? 0) > 80)
+            throw new DomainException("Uno de los datos supera la longitud permitida.");
+        if (!System.Net.Mail.MailAddress.TryCreate(request.Email.Trim(), out var correo) || correo.Address != request.Email.Trim())
+            throw new DomainException("El correo electrónico no es válido.");
+
+        var catalogo = await _catalogoRepo.ObtenerTodasAsync();
+        if (request.Pruebas != null && request.Pruebas.Count > 0)
+        {
+            if (request.Pruebas.Any(p => p == null || string.IsNullOrWhiteSpace(p.CodigoPrueba) || p.MinutosDuracion < 1 || p.MinutosDuracion > 120))
+                throw new DomainException("Cada prueba debe tener un código válido y una duración entre 1 y 120 minutos.");
+            if (request.Pruebas.Select(p => p.CodigoPrueba.Trim()).Distinct(StringComparer.OrdinalIgnoreCase).Count() != request.Pruebas.Count)
+                throw new DomainException("No se puede seleccionar una prueba más de una vez.");
+            if (request.Pruebas.Any(p => !catalogo.Any(c => c.Codigo.Equals(p.CodigoPrueba.Trim(), StringComparison.OrdinalIgnoreCase))))
+                throw new DomainException("Una de las pruebas seleccionadas no existe en el catálogo.");
+        }
+
+        var claveTemporal = request.Dni.Trim();
+        var postulante = new Postulante
+        {
+            TipoPostulante = request.TipoPostulante?.Trim(),
+            AreaTrabajo = request.AreaTrabajo?.Trim(),
+            FuenteReclutamiento = request.FuenteReclutamiento?.Trim(),
+            FechaNacimiento = request.FechaNacimiento,
+            FormacionAcademica = request.FormacionAcademica?.Trim(),
+            Especialidad = request.Especialidad?.Trim(),
+            Encargado = request.Encargado?.Trim() ?? "Administrador RR. HH.",
+            Dni = request.Dni.Trim(),
+            Nombres = request.Nombres.Trim(),
+            Apellidos = request.Apellidos.Trim(),
+            Email = request.Email.Trim(),
+            Puesto = request.Puesto.Trim(),
+            ProcesoId = string.IsNullOrWhiteSpace(request.ProcesoId) ? "PROC-2026-01" : request.ProcesoId.Trim(),
+            FechaCreacion = DateTime.UtcNow
+        };
+
+        postulante.Password = ProteccionClaves.Proteger(postulante, claveTemporal);
+
+        // Asignar pruebas
+        var listaEv = new List<EvaluacionAsignada>();
+
+        var pruebasAAsignar = request.Pruebas != null && request.Pruebas.Any()
+            ? request.Pruebas
+            : catalogo.Select(c => new AsignacionPruebaConfig { CodigoPrueba = c.Codigo, MinutosDuracion = c.MinutosSugeridos }).ToList();
+
+        foreach (var pConfig in pruebasAAsignar)
+        {
+            var cat = catalogo.FirstOrDefault(c => c.Codigo.Equals(pConfig.CodigoPrueba.Trim(), StringComparison.OrdinalIgnoreCase));
+            if (cat != null)
+            {
+                listaEv.Add(new EvaluacionAsignada
+                {
+                    PostulanteId = postulante.Id,
+                    CodigoPrueba = cat.Codigo,
+                    TituloPrueba = cat.Titulo,
+                    DescripcionPrueba = cat.Descripcion,
+                    TipoPrueba = cat.TipoPrueba,
+                    MinutosDuracion = pConfig.MinutosDuracion > 0 ? pConfig.MinutosDuracion : cat.MinutosSugeridos,
+                    Estado = EstadoEvaluacion.Pendiente
+                });
+            }
+        }
+
+        await _postulanteRepo.CrearConEvaluacionesAsync(postulante, listaEv);
+
+        // Envío de correo
+        if (request.EnviarCorreoInmediato)
+        {
+            await EnviarAccesoAsync(postulante, claveTemporal);
+        }
+
+        return new PostulanteResumenDto
+        {
+            TipoPostulante = postulante.TipoPostulante, AreaTrabajo = postulante.AreaTrabajo, FuenteReclutamiento = postulante.FuenteReclutamiento,
+            Id = postulante.Id,
+            Dni = postulante.Dni,
+            NombreCompleto = postulante.NombreCompleto,
+            Email = postulante.Email,
+            Puesto = postulante.Puesto,
+            ProcesoId = postulante.ProcesoId,
+            Encargado = postulante.Encargado,
+            TokenAcceso = postulante.TokenAcceso,
+            EstadoGeneral = "No iniciado",
+            PruebasPendientes = listaEv.Count,
+            TotalPruebas = listaEv.Count,
+            FechaEnvioCorreo = postulante.FechaEnvioCorreo,
+            EstadoEnvioCorreo = postulante.EstadoEnvioCorreo,
+            FechaCreacion = postulante.FechaCreacion
+        };
+    }
+
+    public async Task<int> AsignarPruebasAdicionalesAsync(Guid postulanteId, List<AsignacionPruebaConfig> pruebas)
+    {
+        var postulante = await _postulanteRepo.ObtenerPorIdAsync(postulanteId);
+        if (postulante == null) throw new DomainException("Postulante no encontrado.");
+        if (pruebas == null || pruebas.Count == 0) throw new DomainException("Seleccione al menos una prueba.");
+        if (pruebas.Any(p => p == null || string.IsNullOrWhiteSpace(p.CodigoPrueba) || p.MinutosDuracion < 1 || p.MinutosDuracion > 120))
+            throw new DomainException("Cada prueba debe tener un código válido y una duración entre 1 y 120 minutos.");
+        if (pruebas.Select(p => p.CodigoPrueba.Trim()).Distinct(StringComparer.OrdinalIgnoreCase).Count() != pruebas.Count)
+            throw new DomainException("No se puede seleccionar una prueba más de una vez.");
+
+        var catalogo = await _catalogoRepo.ObtenerTodasAsync();
+        var nuevas = new List<EvaluacionAsignada>();
+        foreach (var config in pruebas)
+        {
+            var cat = catalogo.FirstOrDefault(c => c.Codigo.Equals(config.CodigoPrueba.Trim(), StringComparison.OrdinalIgnoreCase));
+            if (cat == null) throw new DomainException("Una de las pruebas seleccionadas no existe en el catálogo.");
+            nuevas.Add(new EvaluacionAsignada { PostulanteId = postulanteId, CodigoPrueba = cat.Codigo, TituloPrueba = cat.Titulo, DescripcionPrueba = cat.Descripcion, TipoPrueba = cat.TipoPrueba, MinutosDuracion = config.MinutosDuracion, Estado = EstadoEvaluacion.Pendiente });
+        }
+        if (!await _evaluacionRepo.CrearSiNoExistenAsync(postulanteId, nuevas))
+            throw new DomainException("Una prueba seleccionada ya está asignada. Actualice el expediente e inténtelo de nuevo.");
+        return nuevas.Count;
+    }
+
+    public async Task<bool> ReenviarAccesoAsync(Guid postulanteId)
+    {
+        var postulante = await _postulanteRepo.ObtenerPorIdAsync(postulanteId);
+        if (postulante == null)
+            throw new DomainException("Postulante no encontrado.");
+
+        if (postulante.Password.StartsWith("BLOQUEADO-", StringComparison.Ordinal))
+            throw new DomainException("El acceso está bloqueado. Debe restablecerlo antes de enviar un enlace.");
+        return await EnviarAccesoAsync(postulante, string.Empty);
+    }
+
+    private async Task<bool> EnviarAccesoAsync(Postulante postulante, string claveTemporal)
+    {
+        string enlace = $"https://jorgeruiz20.github.io/FrontEndPostulaciones/#/acceso/{postulante.TokenAcceso}";
+        bool enviado = await _emailService.EnviarAccesoPostulanteAsync(
+            postulante.Email,
+            postulante.NombreCompleto,
+            postulante.Dni,
+            claveTemporal,
+            enlace
+        );
+
+        if (enviado)
+        {
+            postulante.FechaEnvioCorreo = DateTime.UtcNow;
+            postulante.EstadoEnvioCorreo = "Enviado";
+        }
+        else postulante.EstadoEnvioCorreo = "Error";
+        await _postulanteRepo.ActualizarAsync(postulante);
+
+        return enviado;
+    }
+
+    public async Task<string> RestablecerAccesoAsync(Guid postulanteId)
+    {
+        var postulante = await _postulanteRepo.ObtenerPorIdAsync(postulanteId);
+        if (postulante == null)
+            throw new DomainException("Postulante no encontrado.");
+
+        string nuevaPassword = GenerarClaveReenvio(postulante);
+        postulante.Password = ProteccionClaves.Proteger(postulante, nuevaPassword);
+        postulante.TokenAcceso = Guid.NewGuid().ToString("N");
+        postulante.EstadoEnvioCorreo = "Pendiente";
+        postulante.FechaEnvioCorreo = null;
+        await _postulanteRepo.ActualizarAsync(postulante);
+
+        await EnviarAccesoAsync(postulante, nuevaPassword);
+        return nuevaPassword;
+    }
+
+    private static string GenerarClaveReenvio(Postulante postulante)
+    {
+        var soloLetras = new string((postulante.Nombres ?? string.Empty).Where(char.IsLetter).Take(2).ToArray()).ToLowerInvariant();
+        if (soloLetras.Length == 0) soloLetras = "hp";
+        return $"{postulante.Dni}{soloLetras}{Random.Shared.Next(1, 9)}";
+    }
+
+    public async Task<List<ReporteFilaExcelDto>> GenerarReporteExportacionAsync()
+    {
+        var postulantes = await _postulanteRepo.ObtenerTodosAsync();
+        var evaluacionesPorPostulante = (await _evaluacionRepo.ObtenerTodasAsync()).ToLookup(e => e.PostulanteId);
+        var (gruposDisc, itemsIc, itemsAnalogias, itemsComprension) = await ObtenerCriteriosCatalogoAsync();
+        var resultado = new List<ReporteFilaExcelDto>();
+
+        foreach (var p in postulantes)
+        {
+            foreach (var e in evaluacionesPorPostulante[p.Id])
+            {
+                var (discRes, icRes, waisRes, resumenCalculado, _) = CalcularAnalisisEvaluacion(e, gruposDisc, itemsIc, itemsAnalogias, itemsComprension);
+                resultado.Add(new ReporteFilaExcelDto
+                {
+                    Dni = p.Dni,
+                    Nombres = p.Nombres,
+                    Apellidos = p.Apellidos,
+                    Puesto = p.Puesto,
+                    Proceso = p.ProcesoId,
+                    Prueba = e.TituloPrueba,
+                    TipoPrueba = e.TipoPrueba.ToString(),
+                    EstadoPrueba = e.Estado.ToString(),
+                    FechaInicio = e.FechaInicio?.ToString("yyyy-MM-dd HH:mm:ss") ?? "-",
+                    FechaFin = e.FechaFin?.ToString("yyyy-MM-dd HH:mm:ss") ?? "-",
+                    MinutosUtilizados = e.MinutosUtilizados,
+                    CondicionCierre = e.CondicionFin?.ToString() ?? "-",
+                    Resultado = resumenCalculado ?? e.ResultadoResumen ?? (e.Estado == EstadoEvaluacion.Completado ? "Completado" : "Pendiente"),
+                    AnalisisDisc = discRes,
+                    AnalisisDominos = e.TipoPrueba == TipoPrueba.DominosTIG && e.CodigoPrueba == "DOMINOS-TIG2" && e.Estado == EstadoEvaluacion.Completado ? DominosCalculator.Calcular(e.RespuestasJson) : null,
+                    AnalisisInstrucciones = icRes,
+                    AnalisisWais = waisRes
+                });
+            }
+        }
+
+        return resultado;
+    }
+
+    private async Task<(List<GrupoDisc>? GruposDisc, List<ItemInstruccionCompleja>? ItemsIc, List<ItemAnalogiaWais>? ItemsAnalogias, List<ItemComprensionWais>? ItemsComprension)> ObtenerCriteriosCatalogoAsync()
+    {
+        var todas = await _catalogoRepo.ObtenerTodasAsync();
+        var gruposDisc = todas.FirstOrDefault(c => c.TipoPrueba == TipoPrueba.DISC)?.ContenidoEstructurado as List<GrupoDisc>;
+        var itemsIc = todas.FirstOrDefault(c => c.TipoPrueba == TipoPrueba.InstruccionesComplejas)?.ContenidoEstructurado as List<ItemInstruccionCompleja>;
+        var itemsAnalogias = todas.FirstOrDefault(c => c.TipoPrueba == TipoPrueba.AnalogiasWAIS)?.ContenidoEstructurado as List<ItemAnalogiaWais>;
+        var itemsComprension = todas.FirstOrDefault(c => c.TipoPrueba == TipoPrueba.ComprensionWAIS)?.ContenidoEstructurado as List<ItemComprensionWais>;
+        return (gruposDisc, itemsIc, itemsAnalogias, itemsComprension);
+    }
+
+    private static (DiscResultado? Disc, InstruccionesResultado? Ic, WaisResultado? Wais, string? Resumen, int? Puntaje) CalcularAnalisisEvaluacion(
+        EvaluacionAsignada e,
+        List<GrupoDisc>? gruposDisc,
+        List<ItemInstruccionCompleja>? itemsIc,
+        List<ItemAnalogiaWais>? itemsAnalogias,
+        List<ItemComprensionWais>? itemsComprension)
+    {
+        if (e.Estado == EstadoEvaluacion.Pendiente && string.IsNullOrWhiteSpace(e.RespuestasJson))
+            return (null, null, null, null, null);
+
+        var respuestas = string.IsNullOrWhiteSpace(e.RespuestasJson) ? "{}" : e.RespuestasJson;
+
+        if (e.TipoPrueba == TipoPrueba.DominosTIG && e.CodigoPrueba == "DOMINOS-TIG2" && e.Estado == EstadoEvaluacion.Completado)
+        {
+            var dominos = DominosCalculator.Calcular(respuestas);
+            return (null, null, null, $"TIG-2: {dominos.Aciertos}/50 aciertos; {dominos.Incorrectos} incorrectos; {dominos.Incompletos} incompletos. Baremo TIG-2 pendiente.", dominos.Aciertos);
+        }
+
+        if (e.TipoPrueba == TipoPrueba.DISC && gruposDisc != null)
+        {
+            var discRes = DiscCalculator.Calcular(respuestas, gruposDisc);
+            string resumen = DiscCalculator.FormatearResumen(discRes);
+            int? puntaje = discRes.ValidoParaPerfil && int.TryParse(discRes.CodigoSegmento, out int cod) ? cod : null;
+            return (discRes, null, null, resumen, puntaje);
+        }
+
+        if (e.TipoPrueba == TipoPrueba.InstruccionesComplejas && itemsIc != null)
+        {
+            var icRes = InstruccionesComplejasCalculator.Calcular(respuestas, itemsIc);
+            string resumen = InstruccionesComplejasCalculator.FormatearResumen(icRes);
+            return (null, icRes, null, resumen, icRes.PuntajeBruto);
+        }
+
+        if (e.TipoPrueba == TipoPrueba.AnalogiasWAIS && itemsAnalogias != null)
+        {
+            var waisRes = WaisCalculator.CalcularAnalogias(respuestas, itemsAnalogias);
+            return (null, null, waisRes, WaisCalculator.FormatearResumen(waisRes), waisRes.PuntajeEscalar);
+        }
+
+        if (e.TipoPrueba == TipoPrueba.ComprensionWAIS && itemsComprension != null)
+        {
+            var waisRes = WaisCalculator.CalcularComprension(respuestas, itemsComprension);
+            return (null, null, waisRes, WaisCalculator.FormatearResumen(waisRes), waisRes.PuntajeEscalar);
+        }
+
+        return (null, null, null, null, null);
+    }
+}

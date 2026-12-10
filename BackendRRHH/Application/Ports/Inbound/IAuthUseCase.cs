@@ -1,0 +1,11 @@
+using BackendRRHH.Application.DTOs;
+
+namespace BackendRRHH.Application.Ports.Inbound;
+
+public interface IAuthUseCase
+{
+    Task<AuthResponse> LoginPostulanteAsync(LoginPostulanteRequest request);
+    Task<AuthResponse> LoginRRHHAsync(LoginRRHHRequest request);
+    Task<AuthResponse> ValidarTokenAccesoAsync(string token);
+    Task<bool> CerrarSesionPostulanteAsync(Guid postulanteId, Guid? evaluacionId, string? respuestas);
+}

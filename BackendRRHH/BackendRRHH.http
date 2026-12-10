@@ -1,0 +1,6 @@
+@BackendRRHH_HostAddress = http://localhost:5195
+
+GET {{BackendRRHH_HostAddress}}/weatherforecast/
+Accept: application/json
+
+###
