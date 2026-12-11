@@ -391,7 +391,7 @@ public class RRHHService : IRRHHUseCase
         if (e.TipoPrueba == TipoPrueba.DominosTIG && e.CodigoPrueba == "DOMINOS-TIG2" && e.Estado == EstadoEvaluacion.Completado)
         {
             var dominos = DominosCalculator.Calcular(respuestas);
-            return (null, null, null, $"TIG-2: {dominos.Aciertos}/50 aciertos; {dominos.Incorrectos} incorrectos; {dominos.Incompletos} incompletos. Baremo TIG-2 pendiente.", dominos.Aciertos);
+            return (null, null, null, $"TIG-2: {dominos.Aciertos} puntos ({dominos.RangoCategorico}) | Correctos: {dominos.Aciertos}, Incorrectos: {dominos.Incorrectos}, Sin responder: {dominos.Incompletos}", dominos.Aciertos);
         }
 
         if (e.TipoPrueba == TipoPrueba.DISC && gruposDisc != null)

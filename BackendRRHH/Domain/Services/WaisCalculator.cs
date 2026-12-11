@@ -24,6 +24,7 @@ public class WaisResultado
     public int PuntajeDirectoMaximo { get; set; } = 36;
     public int PuntajeEscalar { get; set; }
     public string Categoria { get; set; } = string.Empty;
+    public string Descripcion { get; set; } = string.Empty;
     public List<WaisItemDetalle> DetalleItems { get; set; } = new();
 }
 
@@ -66,6 +67,7 @@ public static class WaisCalculator
 
         res.PuntajeEscalar = ConvertirEscalarSemejanzas(res.PuntajeDirecto);
         res.Categoria = ClasificarEscalar(res.PuntajeEscalar);
+        res.Descripcion = DescribirEscalar(res.PuntajeEscalar);
         return res;
     }
 
@@ -106,6 +108,7 @@ public static class WaisCalculator
 
         res.PuntajeEscalar = ConvertirEscalarComprension(res.PuntajeDirecto);
         res.Categoria = ClasificarEscalar(res.PuntajeEscalar);
+        res.Descripcion = DescribirEscalar(res.PuntajeEscalar);
         return res;
     }
 
@@ -164,11 +167,23 @@ public static class WaisCalculator
     public static string ClasificarEscalar(int escalar) => escalar switch
     {
         >= 16 => "Muy superior",
-        >= 14 => "Superior",
-        >= 12 => "Normal alto",
+        >= 13 => "Superior",
+        >= 11 => "Esperado a favorable",
         >= 8 => "Promedio",
-        >= 6 => "Normal bajo",
-        _ => "Limítrofe / Bajo"
+        >= 6 => "Por debajo del promedio",
+        >= 4 => "Inferior al promedio",
+        _ => "Significativamente inferior"
+    };
+
+    public static string DescribirEscalar(int escalar) => escalar switch
+    {
+        >= 16 => "Presenta una elevada capacidad para establecer relaciones conceptuales, identificar similitudes y desarrollar razonamiento abstracto.",
+        >= 13 => "Evidencia un desempeño cognitivo superior, destacando por su capacidad de análisis, razonamiento, aprendizaje y resolución de problemas.",
+        >= 11 => "Presenta un nivel de desempeño cognitivo esperado a favorable, con recursos adecuados para comprender instrucciones, procesar información y desarrollar actividades laborales.",
+        >= 8 => "Evidencia un desempeño dentro del rango promedio, con recursos cognitivos funcionales para comprender instrucciones, procesar información y desarrollar actividades relacionadas con el área evaluada.",
+        >= 6 => "Presenta un desempeño por debajo del promedio en la habilidad evaluada, pudiendo requerir mayor tiempo, orientación o práctica para desarrollar tareas que demanden dicha capacidad.",
+        >= 4 => "Presenta un desempeño inferior al promedio en el área evaluada, por lo que podría requerir orientación y práctica para fortalecer esta habilidad en el entorno laboral.",
+        _ => "Evidencia un desempeño significativamente inferior al promedio en la habilidad evaluada. Podría requerir mayor acompañamiento, instrucciones estructuradas y tiempo adicional para desarrollar actividades que demanden dicha capacidad."
     };
 
     public static string FormatearResumen(WaisResultado r)

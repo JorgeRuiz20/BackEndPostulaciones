@@ -186,7 +186,7 @@ public class EvaluacionesService : IEvaluacionesPostulanteUseCase
         {
             var resultado = DominosCalculator.Calcular(ev.RespuestasJson);
             ev.PuntajeTotal = resultado.Aciertos;
-            ev.ResultadoResumen = $"TIG-2: {resultado.Aciertos}/50 aciertos; {resultado.Incorrectos} incorrectos; {resultado.Incompletos} incompletos. Baremo TIG-2 pendiente.";
+            ev.ResultadoResumen = $"TIG-2: {resultado.Aciertos} puntos ({resultado.RangoCategorico}) | Correctos: {resultado.Aciertos}, Incorrectos: {resultado.Incorrectos}, Sin responder: {resultado.Incompletos}";
         }
         else if (ev.TipoPrueba == TipoPrueba.InstruccionesComplejas)
         {

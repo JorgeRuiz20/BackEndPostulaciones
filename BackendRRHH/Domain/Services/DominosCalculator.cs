@@ -3,7 +3,7 @@ using System.Text.Json;
 namespace BackendRRHH.Domain.Services;
 
 public sealed record DominosDetalle(int Numero, int? Superior, int? Inferior, int EsperadaSuperior, int EsperadaInferior, string Estado);
-public sealed record DominosResultado(int Aciertos, int Incorrectos, int Incompletos, IReadOnlyList<DominosDetalle> Ejercicios);
+public sealed record DominosResultado(int Aciertos, int Incorrectos, int Incompletos, string RangoCategorico, IReadOnlyList<DominosDetalle> Ejercicios);
 
 public static class DominosCalculator
 {
@@ -35,6 +35,16 @@ public static class DominosCalculator
             var estado = respuesta.Superior is null || respuesta.Inferior is null ? "Incompleto" : respuesta == esperada ? "Correcto" : "Incorrecto";
             return new DominosDetalle(i + 1, respuesta.Superior, respuesta.Inferior, esperada.Superior, esperada.Inferior, estado);
         }).ToArray();
-        return new(detalles.Count(x => x.Estado == "Correcto"), detalles.Count(x => x.Estado == "Incorrecto"), detalles.Count(x => x.Estado == "Incompleto"), detalles);
+        var aciertos = detalles.Count(x => x.Estado == "Correcto");
+        return new(aciertos, detalles.Count(x => x.Estado == "Incorrecto"), detalles.Count(x => x.Estado == "Incompleto"), ObtenerRangoCategorico(aciertos), detalles);
     }
+
+    public static string ObtenerRangoCategorico(int aciertos) => aciertos switch
+    {
+        <= 4 => "Inferior",
+        <= 8 => "Normal Inferior",
+        <= 13 => "Normal Promedio",
+        <= 17 => "Normal Alto",
+        _ => "Alto"
+    };
 }
