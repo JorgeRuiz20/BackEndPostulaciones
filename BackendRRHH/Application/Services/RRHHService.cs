@@ -14,17 +14,20 @@ public class RRHHService : IRRHHUseCase
     private readonly IEvaluacionRepository _evaluacionRepo;
     private readonly ICatalogoPruebasRepository _catalogoRepo;
     private readonly IEmailService _emailService;
+    private readonly ICatalogoAreasPuestosRepository? _areasPuestosRepo;
 
     public RRHHService(
         IPostulanteRepository postulanteRepo,
         IEvaluacionRepository evaluacionRepo,
         ICatalogoPruebasRepository catalogoRepo,
-        IEmailService emailService)
+        IEmailService emailService,
+        ICatalogoAreasPuestosRepository? areasPuestosRepo = null)
     {
         _postulanteRepo = postulanteRepo;
         _evaluacionRepo = evaluacionRepo;
         _catalogoRepo = catalogoRepo;
         _emailService = emailService;
+        _areasPuestosRepo = areasPuestosRepo;
     }
 
     public async Task<List<PostulanteResumenDto>> ObtenerPostulantesAsync(string? busqueda = null, string? estado = null)
@@ -221,6 +224,8 @@ public class RRHHService : IRRHHUseCase
         }
 
         await _postulanteRepo.CrearConEvaluacionesAsync(postulante, listaEv);
+        if (_areasPuestosRepo != null)
+            await _areasPuestosRepo.RegistrarSiNoExisteAsync(postulante.AreaTrabajo, postulante.Puesto);
 
         // Envío de correo
         if (request.EnviarCorreoInmediato)
