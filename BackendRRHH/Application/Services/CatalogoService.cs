@@ -7,10 +7,14 @@ namespace BackendRRHH.Application.Services;
 public class CatalogoService : ICatalogoUseCase
 {
     private readonly ICatalogoPruebasRepository _catalogoRepo;
+    private readonly ICatalogoAreasPuestosRepository _areasPuestosRepo;
 
-    public CatalogoService(ICatalogoPruebasRepository catalogoRepo)
+    public CatalogoService(
+        ICatalogoPruebasRepository catalogoRepo,
+        ICatalogoAreasPuestosRepository areasPuestosRepo)
     {
         _catalogoRepo = catalogoRepo;
+        _areasPuestosRepo = areasPuestosRepo;
     }
 
     public async Task<List<PruebaCatalogoDto>> ObtenerPruebasAsync()
@@ -46,6 +50,9 @@ public class CatalogoService : ICatalogoUseCase
             Contenido = ContenidoPublico(p.ContenidoEstructurado)
         };
     }
+
+    public Task<CatalogoAreasPuestosDto> ObtenerAreasYPuestosAsync() =>
+        _areasPuestosRepo.ObtenerCatalogoAsync();
 
     private static object? ContenidoPublico(object? contenido) => contenido switch
     {

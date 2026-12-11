@@ -102,6 +102,7 @@ builder.Services.AddDbContext<EvaluacionesDbContext>(options =>
 builder.Services.AddScoped<IPostulanteRepository, SqlServerPostulanteRepository>();
 builder.Services.AddScoped<IEvaluacionRepository, SqlServerEvaluacionRepository>();
 builder.Services.AddScoped<IUsuarioRRHHRepository, SqlServerUsuarioRRHHRepository>();
+builder.Services.AddScoped<ICatalogoAreasPuestosRepository, MySqlCatalogoAreasPuestosRepository>();
 builder.Services.AddSingleton<ICatalogoPruebasRepository, InMemoryCatalogoPruebasRepository>();
 builder.Services.AddHttpClient<EmailService>();
 builder.Services.AddTransient<IEmailService>(sp => sp.GetRequiredService<EmailService>());

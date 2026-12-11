@@ -13,6 +13,9 @@ public class EvaluacionesDbContext : DbContext
     public DbSet<Postulante> Postulantes => Set<Postulante>();
     public DbSet<EvaluacionAsignada> EvaluacionesAsignadas => Set<EvaluacionAsignada>();
     public DbSet<UsuarioRRHH> UsuariosRRHH => Set<UsuarioRRHH>();
+    public DbSet<AreaTrabajoCatalogo> AreasTrabajo => Set<AreaTrabajoCatalogo>();
+    public DbSet<PuestoTrabajoCatalogo> PuestosTrabajo => Set<PuestoTrabajoCatalogo>();
+    public DbSet<AreaPuestoCatalogo> AreasPuestosTrabajo => Set<AreaPuestoCatalogo>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {

@@ -75,3 +75,15 @@ public class ItemInstruccionCompleja
     public string FechaTexto { get; set; } = string.Empty;
     public DateTime Fecha { get; set; }
 }
+
+public class AreaConPuestosDto
+{
+    public string Nombre { get; set; } = string.Empty;
+    public List<string> Puestos { get; set; } = new();
+}
+
+public class CatalogoAreasPuestosDto
+{
+    public List<AreaConPuestosDto> Areas { get; set; } = new();
+    public List<string> TodosLosPuestos { get; set; } = new();
+}

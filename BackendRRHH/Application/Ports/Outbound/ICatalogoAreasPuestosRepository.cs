@@ -1,0 +1,8 @@
+using BackendRRHH.Application.DTOs;
+
+namespace BackendRRHH.Application.Ports.Outbound;
+
+public interface ICatalogoAreasPuestosRepository
+{
+    Task<CatalogoAreasPuestosDto> ObtenerCatalogoAsync();
+}
