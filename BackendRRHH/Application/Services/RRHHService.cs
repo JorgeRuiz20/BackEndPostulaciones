@@ -326,7 +326,7 @@ public class RRHHService : IRRHHUseCase
         postulante.Password = ProteccionClaves.Proteger(postulante, nuevaPassword);
         postulante.TokenAcceso = Guid.NewGuid().ToString("N");
         postulante.EstadoEnvioCorreo = "Pendiente";
-        postulante.FechaEnvioCorreo = null;
+        postulante.FechaEnvioCorreo = DateTime.UtcNow;
         await _postulanteRepo.ActualizarAsync(postulante);
 
         await EnviarAccesoAsync(postulante, nuevaPassword);

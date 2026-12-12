@@ -47,6 +47,15 @@ public class AuthService : IAuthUseCase
             };
         }
 
+        if (postulante.FechaEnvioCorreo is DateTime fechaEnvio && DateTime.UtcNow > fechaEnvio.AddDays(1))
+        {
+            return new AuthResponse
+            {
+                Exitoso = false,
+                Mensaje = "Tu acceso y credenciales expiraron (vigencia de 24 horas). Solicita a Recursos Humanos el restablecimiento de tu acceso."
+            };
+        }
+
         var clave = request.Password?.Trim() ?? string.Empty;
         if (!ProteccionClaves.Verificar(postulante, clave))
         {
@@ -140,6 +149,11 @@ public class AuthService : IAuthUseCase
         if (postulante == null || postulante.Password.StartsWith("BLOQUEADO-"))
         {
             return new AuthResponse { Exitoso = false, Mensaje = "Enlace de acceso no válido, caducado o ya finalizado." };
+        }
+
+        if (postulante.FechaEnvioCorreo is DateTime fechaEnvio && DateTime.UtcNow > fechaEnvio.AddDays(1))
+        {
+            return new AuthResponse { Exitoso = false, Mensaje = "Tu enlace de acceso expiró (vigencia de 24 horas). Solicita a Recursos Humanos el restablecimiento de tu acceso." };
         }
 
         await ReanudarAsync(postulante.Id);

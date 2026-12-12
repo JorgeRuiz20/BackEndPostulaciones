@@ -38,7 +38,7 @@ public class EmailService : IEmailService
                         </a>
                     </p>
                     <p style='font-size: 12px; color: #64748b;'>
-                        * Importante: Tu acceso es de un solo uso. Al finalizar tus evaluaciones o cerrar sesión, tus credenciales quedarán bloqueadas por seguridad.
+                        * Importante: Tu enlace y credenciales tienen una vigencia de 24 horas desde el envío y son de un solo uso. Al finalizar tus evaluaciones o cerrar sesión, tus credenciales quedarán bloqueadas por seguridad.
                     </p>
                 </div>
             </div>";
