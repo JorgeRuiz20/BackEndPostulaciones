@@ -27,9 +27,9 @@ public class AuthService : IAuthUseCase
 
     public async Task<AuthResponse> LoginPostulanteAsync(LoginPostulanteRequest request)
     {
-        if (string.IsNullOrWhiteSpace(request.Dni))
+        if (!ValidacionEntrada.EsDniValido(request.Dni))
         {
-            return new AuthResponse { Exitoso = false, Mensaje = "El DNI es obligatorio." };
+            return new AuthResponse { Exitoso = false, Mensaje = "El DNI debe tener exactamente 8 dígitos numéricos." };
         }
 
         var postulante = await _postulanteRepo.ObtenerPorDniAsync(request.Dni.Trim());
@@ -131,7 +131,7 @@ public class AuthService : IAuthUseCase
 
     public async Task<AuthResponse> ValidarTokenAccesoAsync(string token)
     {
-        if (string.IsNullOrWhiteSpace(token) || token.StartsWith("USADO-"))
+        if (!ValidacionEntrada.EsTokenValido(token) || token.StartsWith("USADO-"))
         {
             return new AuthResponse { Exitoso = false, Mensaje = "Enlace de acceso no válido o ya utilizado." };
         }

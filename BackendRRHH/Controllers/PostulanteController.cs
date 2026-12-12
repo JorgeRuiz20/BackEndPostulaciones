@@ -45,10 +45,15 @@ public class PostulanteController : ControllerBase
     public async Task<IActionResult> GuardarMiFicha(Guid postulanteId, [FromBody] FichaPostulanteRequest req)
     {
         if (!EsPostulanteActual(postulanteId)) return Forbid();
-        if (!req.FechaNacimiento.HasValue || string.IsNullOrWhiteSpace(req.FormacionAcademica) || string.IsNullOrWhiteSpace(req.Especialidad) || string.IsNullOrWhiteSpace(req.Celular))
-            return BadRequest(new { mensaje = "Complete fecha de nacimiento, celular, formación académica y especialidad." });
-        if (req.FechaNacimiento.Value > DateTime.UtcNow.AddYears(-16))
+        if (!req.FechaNacimiento.HasValue)
+            return BadRequest(new { mensaje = "La fecha de nacimiento es obligatoria." });
+        if (req.FechaNacimiento.Value > DateTime.UtcNow.AddYears(-16) || req.FechaNacimiento.Value < DateTime.UtcNow.AddYears(-100))
             return BadRequest(new { mensaje = "La fecha de nacimiento ingresada no es válida." });
+        if (!BackendRRHH.Application.Services.ValidacionEntrada.EsCelularValido(req.Celular))
+            return BadRequest(new { mensaje = "El número de celular debe tener 9 dígitos y empezar con 9." });
+        if (!BackendRRHH.Application.Services.ValidacionEntrada.EsTextoSeguro(req.FormacionAcademica, 2, 100) ||
+            !BackendRRHH.Application.Services.ValidacionEntrada.EsTextoSeguro(req.Especialidad, 2, 150))
+            return BadRequest(new { mensaje = "Formación académica y especialidad deben ser válidos." });
 
         var p = await _postulanteRepo.ObtenerPorIdAsync(postulanteId);
         if (p == null) return NotFound(new { mensaje = "Postulante no encontrado." });

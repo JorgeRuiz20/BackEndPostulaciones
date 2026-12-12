@@ -131,6 +131,14 @@ app.Use(async (context, next) =>
         context.Response.StatusCode = StatusCodes.Status409Conflict;
         await context.Response.WriteAsJsonAsync(new { mensaje = "La evaluación cambió en otra sesión. Actualiza la página y revisa el avance." });
     }
+    catch (Exception ex) when (!context.Response.HasStarted)
+    {
+        var logger = context.RequestServices.GetRequiredService<ILoggerFactory>().CreateLogger("GlobalExceptionHandler");
+        logger.LogError(ex, "Error no controlado en {Path}", context.Request.Path);
+        context.Response.Clear();
+        context.Response.StatusCode = StatusCodes.Status500InternalServerError;
+        await context.Response.WriteAsJsonAsync(new { mensaje = "Ocurrió un error interno. Intenta nuevamente." });
+    }
 });
 
 if (args.Contains("--inicializar-mysql"))
@@ -158,6 +166,8 @@ app.Use(async (context, next) =>
     context.Response.Headers.XFrameOptions = "DENY";
     context.Response.Headers["Referrer-Policy"] = "no-referrer";
     context.Response.Headers["Cache-Control"] = "no-store";
+    context.Response.Headers["Content-Security-Policy"] = "default-src 'none'; frame-ancestors 'none'";
+    context.Response.Headers["Permissions-Policy"] = "geolocation=(), microphone=(), camera=()";
     await next();
 });
 app.UseForwardedHeaders(new ForwardedHeadersOptions

@@ -40,7 +40,7 @@ public class RRHHController : ControllerBase
     {
         try
         {
-            request.Encargado ??= User.FindFirst("nombre")?.Value ?? User.Identity?.Name ?? "Administrador RR. HH.";
+            request.Encargado = User.FindFirst("nombre")?.Value ?? User.Identity?.Name ?? "Administrador RR. HH.";
             var creado = await _rrhhUseCase.CrearPostulanteYAsignarAsync(request);
             return CreatedAtAction(nameof(ObtenerDetallePostulante), new { postulanteId = creado.Id }, creado);
         }

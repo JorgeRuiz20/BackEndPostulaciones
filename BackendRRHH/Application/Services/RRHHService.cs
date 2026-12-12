@@ -147,23 +147,30 @@ public class RRHHService : IRRHHUseCase
 
     public async Task<PostulanteResumenDto> CrearPostulanteYAsignarAsync(CrearPostulanteRequest request)
     {
-        if (string.IsNullOrWhiteSpace(request.Dni))
-            throw new DomainException("El DNI del postulante es obligatorio.");
+        if (!ValidacionEntrada.EsDniValido(request.Dni))
+            throw new DomainException("El DNI del postulante debe tener exactamente 8 dígitos numéricos.");
 
         var existente = await _postulanteRepo.ObtenerPorDniAsync(request.Dni.Trim());
         if (existente != null)
             throw new DomainException($"Ya existe un postulante registrado con el DNI {request.Dni}.");
 
-        if (string.IsNullOrWhiteSpace(request.Nombres) || string.IsNullOrWhiteSpace(request.Apellidos) ||
-            string.IsNullOrWhiteSpace(request.Email) || string.IsNullOrWhiteSpace(request.Puesto))
-            throw new DomainException("Complete nombres, apellidos, correo y puesto.");
+        if (!ValidacionEntrada.EsTextoSeguro(request.Nombres, 2, 120) ||
+            !ValidacionEntrada.EsTextoSeguro(request.Apellidos, 2, 120) ||
+            !ValidacionEntrada.EsTextoSeguro(request.Puesto, 2, 150))
+            throw new DomainException("Nombres, apellidos y puesto deben ser válidos y no contener caracteres no permitidos.");
 
-        if (request.Dni.Trim().Length > 20 || request.Nombres.Trim().Length > 120 || request.Apellidos.Trim().Length > 120 ||
-            request.Email.Trim().Length > 180 || request.Puesto.Trim().Length > 150 || (request.ProcesoId?.Trim().Length ?? 0) > 80 ||
-            (request.TipoPostulante?.Trim().Length ?? 0) > 30 || (request.AreaTrabajo?.Trim().Length ?? 0) > 150 ||
-            (request.FuenteReclutamiento?.Trim().Length ?? 0) > 80)
-            throw new DomainException("Uno de los datos supera la longitud permitida.");
-        if (!System.Net.Mail.MailAddress.TryCreate(request.Email.Trim(), out var correo) || correo.Address != request.Email.Trim())
+        if (!string.IsNullOrWhiteSpace(request.AreaTrabajo) && !ValidacionEntrada.EsTextoSeguro(request.AreaTrabajo, 2, 150))
+            throw new DomainException("El área de trabajo no es válida.");
+        if (!string.IsNullOrWhiteSpace(request.FuenteReclutamiento) && !ValidacionEntrada.EsTextoSeguro(request.FuenteReclutamiento, 2, 80))
+            throw new DomainException("La fuente de reclutamiento no es válida.");
+        if (!string.IsNullOrWhiteSpace(request.TipoPostulante) && !ValidacionEntrada.EsTextoSeguro(request.TipoPostulante, 2, 30))
+            throw new DomainException("El tipo de postulante no es válido.");
+        if (!string.IsNullOrWhiteSpace(request.ProcesoId) && !ValidacionEntrada.EsTextoSeguro(request.ProcesoId, 2, 80))
+            throw new DomainException("El identificador de proceso no es válido.");
+        if (request.FechaNacimiento.HasValue &&
+            (request.FechaNacimiento.Value > DateTime.UtcNow.AddYears(-16) || request.FechaNacimiento.Value < DateTime.UtcNow.AddYears(-100)))
+            throw new DomainException("La fecha de nacimiento ingresada no es válida.");
+        if (!ValidacionEntrada.EsEmailValido(request.Email))
             throw new DomainException("El correo electrónico no es válido.");
 
         var catalogo = await _catalogoRepo.ObtenerTodasAsync();
