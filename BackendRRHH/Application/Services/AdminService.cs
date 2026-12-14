@@ -14,8 +14,16 @@ public class AdminService : IAdminUseCase
     private static readonly HashSet<string> RolesPermitidos = new(StringComparer.OrdinalIgnoreCase)
     {
         "RecursosHumanos",
-        "Administrador"
+        "Administrador",
+        "SuperAdmin"
     };
+
+    private static bool EsSuperAdmin(string? rol) =>
+        string.Equals(rol, "SuperAdmin", StringComparison.OrdinalIgnoreCase);
+
+    private static bool EsRolPrivilegiado(string? rol) =>
+        string.Equals(rol, "Administrador", StringComparison.OrdinalIgnoreCase) ||
+        string.Equals(rol, "SuperAdmin", StringComparison.OrdinalIgnoreCase);
 
     private readonly IUsuarioRRHHRepository _usuariosRepo;
     private readonly IPostulanteRepository _postulanteRepo;
@@ -40,7 +48,7 @@ public class AdminService : IAdminUseCase
         return lista.Select(Mapear).ToList();
     }
 
-    public async Task<(UsuarioInternoDto Usuario, string ClaveGenerada, bool CorreoEnviado)> CrearUsuarioInternoAsync(CrearUsuarioInternoRequest request)
+    public async Task<(UsuarioInternoDto Usuario, string ClaveGenerada, bool CorreoEnviado)> CrearUsuarioInternoAsync(CrearUsuarioInternoRequest request, string rolSolicitante)
     {
         if (!ValidacionEntrada.EsTextoSeguro(request.Username, 3, 60) || request.Username.Contains(' '))
             throw new DomainException("El nombre de usuario debe tener entre 3 y 60 caracteres sin espacios.");
@@ -50,6 +58,10 @@ public class AdminService : IAdminUseCase
             throw new DomainException("El correo electrónico no es válido.");
 
         var rolNormalizado = NormalizarRol(request.Rol);
+        if (!EsSuperAdmin(rolSolicitante) && EsRolPrivilegiado(rolNormalizado))
+            throw new DomainException("Solo el Super Administrador puede crear cuentas de Administrador o Super Administrador.");
+        if (string.Equals(request.Username.Trim(), "admin", StringComparison.OrdinalIgnoreCase))
+            throw new DomainException("El nombre de usuario 'admin' está reservado para el Super Administrador del sistema.");
         var existente = await _usuariosRepo.ObtenerPorUsernameAsync(request.Username.Trim());
         if (existente != null)
             throw new DomainException($"Ya existe un usuario con el nombre '{request.Username.Trim()}'.");
@@ -86,10 +98,20 @@ public class AdminService : IAdminUseCase
         return (Mapear(usuario), clave, correoEnviado);
     }
 
-    public async Task<UsuarioInternoDto> ActualizarUsuarioInternoAsync(Guid id, ActualizarUsuarioInternoRequest request)
+    public async Task<UsuarioInternoDto> ActualizarUsuarioInternoAsync(Guid id, ActualizarUsuarioInternoRequest request, string rolSolicitante, Guid? solicitanteId)
     {
         var usuario = await _usuariosRepo.ObtenerPorIdAsync(id)
             ?? throw new DomainException("Usuario interno no encontrado.");
+
+        if (!EsSuperAdmin(rolSolicitante) && EsRolPrivilegiado(usuario.Rol))
+            throw new DomainException("Solo el Super Administrador puede editar cuentas de Administrador.");
+
+        var rolDestino = NormalizarRol(request.Rol);
+        if (!EsSuperAdmin(rolSolicitante) && EsRolPrivilegiado(rolDestino))
+            throw new DomainException("Solo el Super Administrador puede asignar el rol de Administrador.");
+
+        if (solicitanteId.HasValue && solicitanteId.Value == id && (!request.Activo || !string.Equals(rolDestino, usuario.Rol, StringComparison.OrdinalIgnoreCase)))
+            throw new DomainException("No puedes desactivar o cambiar el rol de tu propia cuenta mientras tienes la sesión iniciada.");
 
         if (!ValidacionEntrada.EsTextoSeguro(request.Nombres, 2, 150))
             throw new DomainException("El nombre completo no es válido.");
@@ -98,7 +120,7 @@ public class AdminService : IAdminUseCase
 
         usuario.Nombres = request.Nombres.Trim();
         usuario.Email = string.IsNullOrWhiteSpace(request.Email) ? null : request.Email.Trim();
-        usuario.Rol = NormalizarRol(request.Rol);
+        usuario.Rol = rolDestino;
         usuario.Activo = request.Activo;
 
         if (!string.IsNullOrWhiteSpace(request.Password))
@@ -113,21 +135,27 @@ public class AdminService : IAdminUseCase
         return Mapear(usuario);
     }
 
-    public async Task EliminarUsuarioInternoAsync(Guid id, Guid? solicitanteId)
+    public async Task EliminarUsuarioInternoAsync(Guid id, Guid? solicitanteId, string rolSolicitante)
     {
         if (solicitanteId.HasValue && solicitanteId.Value == id)
-            throw new DomainException("No puedes eliminar tu propio usuario administrador mientras tienes la sesión iniciada.");
+            throw new DomainException("No puedes eliminar tu propio usuario mientras tienes la sesión iniciada.");
 
         var usuario = await _usuariosRepo.ObtenerPorIdAsync(id)
             ?? throw new DomainException("Usuario interno no encontrado.");
+
+        if (!EsSuperAdmin(rolSolicitante) && EsRolPrivilegiado(usuario.Rol))
+            throw new DomainException("Solo el Super Administrador puede eliminar cuentas de Administrador.");
 
         await _usuariosRepo.EliminarAsync(usuario.Id);
     }
 
-    public async Task<(string NuevaPassword, bool CorreoEnviado)> RestablecerUsuarioInternoAsync(Guid id, bool enviarCorreo = true)
+    public async Task<(string NuevaPassword, bool CorreoEnviado)> RestablecerUsuarioInternoAsync(Guid id, bool enviarCorreo, string rolSolicitante)
     {
         var usuario = await _usuariosRepo.ObtenerPorIdAsync(id)
             ?? throw new DomainException("Usuario interno no encontrado.");
+
+        if (!EsSuperAdmin(rolSolicitante) && EsRolPrivilegiado(usuario.Rol))
+            throw new DomainException("Solo el Super Administrador puede restablecer credenciales de un Administrador.");
 
         var nuevaClave = GenerarClaveSegura();
         var hasher = new PasswordHasher<UsuarioRRHH>();
@@ -216,7 +244,8 @@ public class AdminService : IAdminUseCase
     {
         var r = rol?.Trim() ?? string.Empty;
         if (!RolesPermitidos.Contains(r))
-            throw new DomainException("El rol debe ser 'RecursosHumanos' o 'Administrador'.");
+            throw new DomainException("El rol debe ser 'RecursosHumanos', 'Administrador' o 'SuperAdmin'.");
+        if (r.Equals("SuperAdmin", StringComparison.OrdinalIgnoreCase)) return "SuperAdmin";
         return r.Equals("Administrador", StringComparison.OrdinalIgnoreCase) ? "Administrador" : "RecursosHumanos";
     }
 

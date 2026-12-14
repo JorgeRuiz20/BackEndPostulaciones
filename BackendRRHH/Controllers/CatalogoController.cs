@@ -7,7 +7,7 @@ namespace BackendRRHH.Controllers;
 
 [ApiController]
 [Route("api/[controller]")]
-[Authorize(Roles = "Postulante,RecursosHumanos,Administrador")]
+[Authorize(Roles = "Postulante,RecursosHumanos,Administrador,SuperAdmin")]
 public class CatalogoController : ControllerBase
 {
     private readonly ICatalogoUseCase _catalogoUseCase;
@@ -35,7 +35,7 @@ public class CatalogoController : ControllerBase
     }
 
     [HttpGet("areas-puestos")]
-    [Authorize(Roles = "RecursosHumanos,Administrador")]
+    [Authorize(Roles = "RecursosHumanos,Administrador,SuperAdmin")]
     public async Task<ActionResult<CatalogoAreasPuestosDto>> ObtenerAreasYPuestos()
     {
         var catalogo = await _catalogoUseCase.ObtenerAreasYPuestosAsync();

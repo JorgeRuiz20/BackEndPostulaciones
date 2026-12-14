@@ -1,3 +1,4 @@
+using System.Security.Claims;
 using BackendRRHH.Application.DTOs;
 using BackendRRHH.Application.Ports.Inbound;
 using BackendRRHH.Domain.Exceptions;
@@ -8,7 +9,7 @@ namespace BackendRRHH.Controllers;
 
 [ApiController]
 [Route("api/[controller]")]
-[Authorize(Roles = "Administrador")]
+[Authorize(Roles = "SuperAdmin,Administrador")]
 public class AdminController : ControllerBase
 {
     private readonly IAdminUseCase _adminUseCase;
@@ -20,6 +21,10 @@ public class AdminController : ControllerBase
         _rrhhUseCase = rrhhUseCase;
     }
 
+    private string RolSolicitante => User.IsInRole("SuperAdmin") ? "SuperAdmin" : "Administrador";
+    private Guid? SolicitanteId =>
+        Guid.TryParse(User.FindFirst(ClaimTypes.NameIdentifier)?.Value ?? User.FindFirst("sub")?.Value, out var uid) ? uid : null;
+
     [HttpGet("usuarios")]
     public async Task<ActionResult<List<UsuarioInternoDto>>> ObtenerUsuarios() =>
         Ok(await _adminUseCase.ObtenerUsuariosInternosAsync());
@@ -29,7 +34,7 @@ public class AdminController : ControllerBase
     {
         try
         {
-            var (usuario, claveGenerada, correoEnviado) = await _adminUseCase.CrearUsuarioInternoAsync(request);
+            var (usuario, claveGenerada, correoEnviado) = await _adminUseCase.CrearUsuarioInternoAsync(request, RolSolicitante);
             return Ok(new { usuario, claveGenerada, correoEnviado });
         }
         catch (DomainException ex)
@@ -43,7 +48,7 @@ public class AdminController : ControllerBase
     {
         try
         {
-            return Ok(await _adminUseCase.ActualizarUsuarioInternoAsync(id, request));
+            return Ok(await _adminUseCase.ActualizarUsuarioInternoAsync(id, request, RolSolicitante, SolicitanteId));
         }
         catch (DomainException ex)
         {
@@ -56,8 +61,7 @@ public class AdminController : ControllerBase
     {
         try
         {
-            Guid? solicitante = Guid.TryParse(User.FindFirst("usuarioId")?.Value, out var uid) ? uid : null;
-            await _adminUseCase.EliminarUsuarioInternoAsync(id, solicitante);
+            await _adminUseCase.EliminarUsuarioInternoAsync(id, SolicitanteId, RolSolicitante);
             return Ok(new { eliminado = true });
         }
         catch (DomainException ex)
@@ -71,7 +75,7 @@ public class AdminController : ControllerBase
     {
         try
         {
-            var (nuevaPassword, correoEnviado) = await _adminUseCase.RestablecerUsuarioInternoAsync(id, enviarCorreo);
+            var (nuevaPassword, correoEnviado) = await _adminUseCase.RestablecerUsuarioInternoAsync(id, enviarCorreo, RolSolicitante);
             return Ok(new { restablecido = true, nuevaPassword, correoEnviado });
         }
         catch (DomainException ex)

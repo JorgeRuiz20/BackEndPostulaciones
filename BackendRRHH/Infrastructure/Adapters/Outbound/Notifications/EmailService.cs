@@ -57,8 +57,9 @@ public class EmailService : IEmailService
 
     public async Task<bool> EnviarAccesoUsuarioInternoAsync(string emailDestino, string nombreUsuario, string username, string password, string rol, string enlacePortal)
     {
-        bool esAdmin = string.Equals(rol, "Administrador", StringComparison.OrdinalIgnoreCase);
-        string tituloRol = esAdmin ? "Administrador del Portal" : "Recursos Humanos";
+        bool esSuper = string.Equals(rol, "SuperAdmin", StringComparison.OrdinalIgnoreCase);
+        bool esAdmin = esSuper || string.Equals(rol, "Administrador", StringComparison.OrdinalIgnoreCase);
+        string tituloRol = esSuper ? "Super Administrador" : (esAdmin ? "Administrador del Portal" : "Recursos Humanos");
         string colorAcento = esAdmin ? "#1e3a8a" : "#f05a22";
         string descripcionRol = esAdmin
             ? "Has sido designado(a) con el rol de <strong>Administrador</strong> para gestionar usuarios internos, roles, postulantes, credenciales y accesos en el portal de <strong>HIALPESA</strong>."

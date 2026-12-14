@@ -107,7 +107,11 @@ public class AuthService : IAuthUseCase
                         Token = jwtBd,
                         Rol = usuarioBd.Rol,
                         NombreCompleto = usuarioBd.Nombres,
-                        Puesto = usuarioBd.Rol == "Administrador" ? "Administrador del Portal" : "Gestión del Talento Humano"
+                        Puesto = usuarioBd.Rol == "SuperAdmin"
+                            ? "Super Administrador"
+                            : usuarioBd.Rol == "Administrador"
+                                ? "Administrador del Portal"
+                                : "Gestión del Talento Humano"
                     };
                 }
             }
@@ -116,18 +120,18 @@ public class AuthService : IAuthUseCase
         if (userNorm.Equals("admin", StringComparison.OrdinalIgnoreCase) && pass == "AdminHialpesa2026!")
         {
             var id = Guid.Parse("88888888-8888-8888-8888-888888888888");
-            var nombre = "Administrador General Hialpesa";
-            var rol = "Administrador";
+            var nombre = "Super Administrador Hialpesa";
+            var rol = "SuperAdmin";
             var jwt = _jwtGenerator.GenerarTokenRRHH(id, "admin", nombre, rol);
 
             return new AuthResponse
             {
                 Exitoso = true,
-                Mensaje = "Acceso exitoso al panel de Administrador.",
+                Mensaje = "Acceso exitoso al panel de Super Administrador.",
                 Token = jwt,
                 Rol = rol,
                 NombreCompleto = nombre,
-                Puesto = "Administrador del Portal"
+                Puesto = "Super Administrador"
             };
         }
 
