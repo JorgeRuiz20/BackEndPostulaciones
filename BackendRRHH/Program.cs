@@ -77,11 +77,15 @@ builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
                     context.Fail("La sesión ya no está activa.");
                     return;
                 }
-                var esLecturaFinalizada = HttpMethods.IsGet(context.Request.Method)
-                    && (context.Request.Path.StartsWithSegments("/api/postulante/mis-evaluaciones")
-                        || context.Request.Path.StartsWithSegments("/api/postulante/mi-ficha"))
+                var esLecturaFinalizada =
+                    (HttpMethods.IsGet(context.Request.Method) &&
+                        (context.Request.Path.StartsWithSegments("/api/postulante/mis-evaluaciones")
+                         || context.Request.Path.StartsWithSegments("/api/postulante/mi-ficha")))
+                    || (HttpMethods.IsPost(context.Request.Method) &&
+                        context.Request.Path.StartsWithSegments("/api/auth/cerrar-sesion"));
+                var permitidoPorFinalizado = esLecturaFinalizada
                     && postulante.Password.StartsWith("BLOQUEADO-FINALIZADO-", StringComparison.Ordinal);
-                if (!esLecturaFinalizada && (postulante.Password.StartsWith("BLOQUEADO-", StringComparison.Ordinal) ||
+                if (!permitidoPorFinalizado && (postulante.Password.StartsWith("BLOQUEADO-", StringComparison.Ordinal) ||
                     !string.Equals(version, JwtTokenGenerator.HuellaAcceso(postulante.TokenAcceso), StringComparison.Ordinal)))
                     context.Fail("La sesión ya no está activa.");
             }
