@@ -7,7 +7,7 @@ namespace BackendRRHH.Controllers;
 
 [ApiController]
 [Route("api/[controller]")]
-[Authorize(Roles = "Postulante,RecursosHumanos")]
+[Authorize(Roles = "Postulante,RecursosHumanos,Administrador")]
 public class CatalogoController : ControllerBase
 {
     private readonly ICatalogoUseCase _catalogoUseCase;
