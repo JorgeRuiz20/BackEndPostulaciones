@@ -65,7 +65,7 @@ public class EvaluacionesService : IEvaluacionesPostulanteUseCase
             FechaInicio = e.FechaInicio,
             FechaFin = e.FechaFin,
             MinutosUtilizados = e.MinutosUtilizados,
-            RespuestasGuardadas = e.RespuestasJson
+            RespuestasGuardadas = e.Estado == EstadoEvaluacion.EnCurso ? e.RespuestasJson : null
         }).ToList();
 
         int completadas = dtos.Count(e => e.Estado == EstadoEvaluacion.Completado);
@@ -228,7 +228,7 @@ public class EvaluacionesService : IEvaluacionesPostulanteUseCase
             var postulante = await _postulanteRepo.ObtenerPorIdAsync(postulanteId);
             if (postulante != null && !postulante.Password.StartsWith("BLOQUEADO-"))
             {
-                postulante.Password = $"BLOQUEADO-{Guid.NewGuid():N}";
+                postulante.Password = $"BLOQUEADO-FINALIZADO-{Guid.NewGuid():N}";
                 postulante.TokenAcceso = $"USADO-{Guid.NewGuid():N}";
                 await _postulanteRepo.ActualizarAsync(postulante);
             }

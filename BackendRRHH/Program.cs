@@ -72,8 +72,17 @@ builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
                 }
                 var repo = context.HttpContext.RequestServices.GetRequiredService<IPostulanteRepository>();
                 var postulante = await repo.ObtenerPorIdAsync(postulanteId);
-                if (postulante == null || postulante.Password.StartsWith("BLOQUEADO-", StringComparison.Ordinal) ||
-                    !string.Equals(version, JwtTokenGenerator.HuellaAcceso(postulante.TokenAcceso), StringComparison.Ordinal))
+                if (postulante == null)
+                {
+                    context.Fail("La sesión ya no está activa.");
+                    return;
+                }
+                var esLecturaFinalizada = HttpMethods.IsGet(context.Request.Method)
+                    && (context.Request.Path.StartsWithSegments("/api/postulante/mis-evaluaciones")
+                        || context.Request.Path.StartsWithSegments("/api/postulante/mi-ficha"))
+                    && postulante.Password.StartsWith("BLOQUEADO-FINALIZADO-", StringComparison.Ordinal);
+                if (!esLecturaFinalizada && (postulante.Password.StartsWith("BLOQUEADO-", StringComparison.Ordinal) ||
+                    !string.Equals(version, JwtTokenGenerator.HuellaAcceso(postulante.TokenAcceso), StringComparison.Ordinal)))
                     context.Fail("La sesión ya no está activa.");
             }
         };
