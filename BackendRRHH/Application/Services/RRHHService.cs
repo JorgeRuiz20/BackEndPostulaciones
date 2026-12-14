@@ -45,8 +45,12 @@ public class RRHHService : IRRHHUseCase
             int pendientes = evs.Count(e => e.Estado == EstadoEvaluacion.Pendiente);
 
             string estadoGeneral = "No iniciado";
+            bool accesoBloqueado = p.Password.StartsWith("BLOQUEADO-", StringComparison.Ordinal) ||
+                (p.FechaEnvioCorreo is DateTime fechaEnvio && DateTime.UtcNow > fechaEnvio.AddDays(1));
             if (total > 0 && completadas == total)
                 estadoGeneral = "Completado";
+            else if (accesoBloqueado)
+                estadoGeneral = "Bloqueado";
             else if (enCurso > 0 || completadas > 0)
                 estadoGeneral = "En proceso";
 
