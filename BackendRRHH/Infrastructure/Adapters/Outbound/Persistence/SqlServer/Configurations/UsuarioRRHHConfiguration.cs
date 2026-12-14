@@ -20,6 +20,9 @@ public class UsuarioRRHHConfiguration : IEntityTypeConfiguration<UsuarioRRHH>
             .IsRequired()
             .HasMaxLength(150);
 
+        builder.Property(u => u.Email)
+            .HasMaxLength(180);
+
         builder.Property(u => u.Password)
             .IsRequired()
             .HasMaxLength(255);
@@ -27,6 +30,9 @@ public class UsuarioRRHHConfiguration : IEntityTypeConfiguration<UsuarioRRHH>
         builder.Property(u => u.Rol)
             .IsRequired()
             .HasMaxLength(50);
+
+        builder.Property(u => u.Activo)
+            .HasDefaultValue(true);
 
         builder.HasIndex(u => u.Username)
             .IsUnique();

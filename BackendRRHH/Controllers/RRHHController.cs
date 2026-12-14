@@ -8,7 +8,7 @@ namespace BackendRRHH.Controllers;
 
 [ApiController]
 [Route("api/[controller]")]
-[Authorize(Roles = "RecursosHumanos")]
+[Authorize(Roles = "RecursosHumanos,Administrador")]
 public class RRHHController : ControllerBase
 {
     private readonly IRRHHUseCase _rrhhUseCase;

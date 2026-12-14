@@ -35,7 +35,7 @@ public class CatalogoController : ControllerBase
     }
 
     [HttpGet("areas-puestos")]
-    [Authorize(Roles = "RecursosHumanos")]
+    [Authorize(Roles = "RecursosHumanos,Administrador")]
     public async Task<ActionResult<CatalogoAreasPuestosDto>> ObtenerAreasYPuestos()
     {
         var catalogo = await _catalogoUseCase.ObtenerAreasYPuestosAsync();

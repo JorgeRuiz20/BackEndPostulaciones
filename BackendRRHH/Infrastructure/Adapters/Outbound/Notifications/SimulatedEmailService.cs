@@ -16,4 +16,10 @@ public class SimulatedEmailService : IEmailService
         _logger.LogInformation("Envío simulado: no se ha enviado ningún correo real.");
         return Task.FromResult(false);
     }
+
+    public Task<bool> EnviarAccesoUsuarioInternoAsync(string emailDestino, string nombreUsuario, string username, string password, string rol, string enlacePortal)
+    {
+        _logger.LogInformation("Envío simulado de usuario interno: no se ha enviado ningún correo real.");
+        return Task.FromResult(false);
+    }
 }

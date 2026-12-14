@@ -112,6 +112,7 @@ builder.Services.AddSingleton<IJwtTokenGenerator, JwtTokenGenerator>();
 builder.Services.AddScoped<IAuthUseCase, AuthService>();
 builder.Services.AddScoped<IEvaluacionesPostulanteUseCase, EvaluacionesService>();
 builder.Services.AddScoped<IRRHHUseCase, RRHHService>();
+builder.Services.AddScoped<IAdminUseCase, AdminService>();
 builder.Services.AddScoped<ICatalogoUseCase, CatalogoService>();
 
 var app = builder.Build();

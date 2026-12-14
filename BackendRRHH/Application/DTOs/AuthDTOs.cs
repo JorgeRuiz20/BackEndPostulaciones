@@ -12,6 +12,12 @@ public class LoginRRHHRequest
     public string Password { get; set; } = string.Empty;
 }
 
+public class LoginUnificadoRequest
+{
+    public string Usuario { get; set; } = string.Empty;
+    public string Password { get; set; } = string.Empty;
+}
+
 public class AuthResponse
 {
     public bool Exitoso { get; set; }

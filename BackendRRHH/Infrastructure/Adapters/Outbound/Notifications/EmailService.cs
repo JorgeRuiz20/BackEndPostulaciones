@@ -55,6 +55,56 @@ public class EmailService : IEmailService
         }
     }
 
+    public async Task<bool> EnviarAccesoUsuarioInternoAsync(string emailDestino, string nombreUsuario, string username, string password, string rol, string enlacePortal)
+    {
+        bool esAdmin = string.Equals(rol, "Administrador", StringComparison.OrdinalIgnoreCase);
+        string tituloRol = esAdmin ? "Administrador del Portal" : "Recursos Humanos";
+        string colorAcento = esAdmin ? "#1e3a8a" : "#f05a22";
+        string descripcionRol = esAdmin
+            ? "Has sido designado(a) con el rol de <strong>Administrador</strong> para gestionar usuarios internos, roles, postulantes, credenciales y accesos en el portal de <strong>HIALPESA</strong>."
+            : "Se ha habilitado tu acceso con el rol de <strong>Recursos Humanos</strong> para registrar postulantes, asignar evaluaciones psicolaborales y descargar reportes en el portal de <strong>HIALPESA</strong>.";
+
+        string claveHtml = string.IsNullOrEmpty(password)
+            ? "<p style='margin: 5px 0;'><em>Tu contraseña actual se mantiene sin cambios.</em></p>"
+            : $"<p style='margin: 5px 0;'><strong>Contraseña temporal:</strong> {WebUtility.HtmlEncode(password)}</p>";
+
+        string cuerpoHtml = $@"
+            <div style='font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto; border: 1px solid #e2e8f0; border-radius: 10px; overflow: hidden;'>
+                <div style='background-color: #262d3d; color: #ffffff; padding: 20px; text-align: center;'>
+                    <h2 style='margin: 0; letter-spacing: 1.5px;'>HIALPESA | PORTAL DE EVALUACIONES</h2>
+                    <p style='margin: 6px 0 0; font-size: 13px; color: #cbd5e1;'>Credenciales de acceso — {WebUtility.HtmlEncode(tituloRol)}</p>
+                </div>
+                <div style='padding: 25px; color: #1e293b;'>
+                    <p>Hola <strong>{WebUtility.HtmlEncode(nombreUsuario)}</strong>,</p>
+                    <p>{descripcionRol}</p>
+                    <div style='background-color: #f8fafc; border: 1px solid #cbd5e1; border-radius: 8px; padding: 15px; margin: 20px 0;'>
+                        <p style='margin: 5px 0;'><strong>Rol asignado:</strong> {WebUtility.HtmlEncode(tituloRol)}</p>
+                        <p style='margin: 5px 0;'><strong>Usuario:</strong> {WebUtility.HtmlEncode(username)}</p>
+                        {claveHtml}
+                    </div>
+                    <p style='text-align: center; margin: 25px 0;'>
+                        <a href='{WebUtility.HtmlEncode(enlacePortal)}' style='background-color: {colorAcento}; color: #ffffff; padding: 12px 24px; text-decoration: none; border-radius: 6px; font-weight: bold; display: inline-block;'>
+                            INGRESAR AL PORTAL
+                        </a>
+                    </p>
+                    <p style='font-size: 12px; color: #64748b;'>
+                        * Por seguridad, te recomendamos resguardar tus credenciales de acceso interno.
+                    </p>
+                </div>
+            </div>";
+
+        try
+        {
+            await EnviarAsync(emailDestino, nombreUsuario, $"HIALPESA - Credenciales de acceso ({tituloRol})", cuerpoHtml);
+            return true;
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "No se pudo enviar el correo de credenciales internas por Brevo.");
+            return false;
+        }
+    }
+
     public async Task<string> EnviarAsync(string destinatario, string nombre, string asunto, string html)
     {
         var key = _config["BREVO_APIKEY"] ?? throw new InvalidOperationException("BREVO_APIKEY no configurado.");

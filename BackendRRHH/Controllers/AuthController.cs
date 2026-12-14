@@ -17,6 +17,17 @@ public class AuthController : ControllerBase
         _authUseCase = authUseCase;
     }
 
+    [HttpPost("login")]
+    [EnableRateLimiting("inicio-sesion")]
+    public async Task<ActionResult<AuthResponse>> LoginUnificado([FromBody] LoginUnificadoRequest request)
+    {
+        var response = await _authUseCase.LoginUnificadoAsync(request);
+        if (!response.Exitoso)
+            return Unauthorized(response);
+
+        return Ok(response);
+    }
+
     [HttpPost("login-postulante")]
     [EnableRateLimiting("inicio-sesion")]
     public async Task<ActionResult<AuthResponse>> LoginPostulante([FromBody] LoginPostulanteRequest request)

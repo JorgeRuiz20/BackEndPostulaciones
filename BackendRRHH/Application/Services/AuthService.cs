@@ -93,7 +93,7 @@ public class AuthService : IAuthUseCase
         if (!string.IsNullOrEmpty(userNorm))
         {
             var usuarioBd = await _usuariosRrhh.ObtenerPorUsernameAsync(userNorm);
-            if (usuarioBd != null)
+            if (usuarioBd != null && usuarioBd.Activo)
             {
                 var hasher = new PasswordHasher<UsuarioRRHH>();
                 var verif = hasher.VerifyHashedPassword(usuarioBd, usuarioBd.Password, pass);
@@ -103,14 +103,32 @@ public class AuthService : IAuthUseCase
                     return new AuthResponse
                     {
                         Exitoso = true,
-                        Mensaje = "Acceso exitoso al panel de Recursos Humanos.",
+                        Mensaje = $"Acceso exitoso al panel de {usuarioBd.Rol}.",
                         Token = jwtBd,
                         Rol = usuarioBd.Rol,
                         NombreCompleto = usuarioBd.Nombres,
-                        Puesto = "Gestión del Talento Humano"
+                        Puesto = usuarioBd.Rol == "Administrador" ? "Administrador del Portal" : "Gestión del Talento Humano"
                     };
                 }
             }
+        }
+
+        if (userNorm.Equals("admin", StringComparison.OrdinalIgnoreCase) && pass == "AdminHialpesa2026!")
+        {
+            var id = Guid.Parse("88888888-8888-8888-8888-888888888888");
+            var nombre = "Administrador General Hialpesa";
+            var rol = "Administrador";
+            var jwt = _jwtGenerator.GenerarTokenRRHH(id, "admin", nombre, rol);
+
+            return new AuthResponse
+            {
+                Exitoso = true,
+                Mensaje = "Acceso exitoso al panel de Administrador.",
+                Token = jwt,
+                Rol = rol,
+                NombreCompleto = nombre,
+                Puesto = "Administrador del Portal"
+            };
         }
 
         if (userNorm.Equals("rrhh", StringComparison.OrdinalIgnoreCase) && pass == "admin123")
@@ -136,6 +154,22 @@ public class AuthService : IAuthUseCase
             Exitoso = false,
             Mensaje = "Credenciales de Recursos Humanos no válidas."
         };
+    }
+
+    public async Task<AuthResponse> LoginUnificadoAsync(LoginUnificadoRequest request)
+    {
+        var userNorm = request.Usuario?.Trim() ?? string.Empty;
+        var pass = request.Password ?? string.Empty;
+        if (string.IsNullOrWhiteSpace(userNorm) || string.IsNullOrWhiteSpace(pass))
+            return new AuthResponse { Exitoso = false, Mensaje = "Ingresa tu usuario o DNI y contraseña." };
+
+        var rrhhRes = await LoginRRHHAsync(new LoginRRHHRequest { Username = userNorm, Password = pass });
+        if (rrhhRes.Exitoso) return rrhhRes;
+
+        if (ValidacionEntrada.EsDniValido(userNorm))
+            return await LoginPostulanteAsync(new LoginPostulanteRequest { Dni = userNorm, Password = pass });
+
+        return new AuthResponse { Exitoso = false, Mensaje = "Credenciales de acceso no válidas." };
     }
 
     public async Task<AuthResponse> ValidarTokenAccesoAsync(string token)

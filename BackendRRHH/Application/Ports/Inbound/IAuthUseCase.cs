@@ -6,6 +6,7 @@ public interface IAuthUseCase
 {
     Task<AuthResponse> LoginPostulanteAsync(LoginPostulanteRequest request);
     Task<AuthResponse> LoginRRHHAsync(LoginRRHHRequest request);
+    Task<AuthResponse> LoginUnificadoAsync(LoginUnificadoRequest request);
     Task<AuthResponse> ValidarTokenAccesoAsync(string token);
     Task<bool> CerrarSesionPostulanteAsync(Guid postulanteId, Guid? evaluacionId, string? respuestas);
 }
