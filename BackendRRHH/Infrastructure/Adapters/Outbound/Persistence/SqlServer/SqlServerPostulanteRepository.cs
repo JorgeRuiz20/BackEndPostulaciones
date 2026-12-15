@@ -39,6 +39,7 @@ public class SqlServerPostulanteRepository : IPostulanteRepository
     public async Task<List<Postulante>> ObtenerTodosAsync()
     {
         return await _context.Postulantes
+            .Include(p => p.CambioPuesto)
             .AsNoTracking()
             .Where(p => p.Activo)
             .OrderByDescending(p => p.FechaCreacion)
@@ -48,18 +49,31 @@ public class SqlServerPostulanteRepository : IPostulanteRepository
     public async Task<Postulante?> ObtenerPorIdAsync(Guid id)
     {
         return await _context.Postulantes
+            .Include(p => p.CambioPuesto)
             .FirstOrDefaultAsync(p => p.Id == id && p.Activo);
     }
 
     public async Task<Postulante?> ObtenerPorDniAsync(string dni)
     {
         return await _context.Postulantes
-            .FirstOrDefaultAsync(p => p.Dni == dni && p.Activo);
+            .Include(p => p.CambioPuesto)
+            .Where(p => p.Dni == dni && p.Activo)
+            .OrderByDescending(p => !p.Password.StartsWith("BLOQUEADO-"))
+            .ThenByDescending(p => p.FechaCreacion)
+            .FirstOrDefaultAsync();
+    }
+
+    public async Task<Postulante?> ObtenerPorDniYModalidadAsync(string dni, string modalidad)
+    {
+        return await _context.Postulantes
+            .Include(p => p.CambioPuesto)
+            .FirstOrDefaultAsync(p => p.Dni == dni && p.Modalidad == modalidad && p.Activo);
     }
 
     public async Task<Postulante?> ObtenerPorTokenAsync(string token)
     {
         return await _context.Postulantes
+            .Include(p => p.CambioPuesto)
             .FirstOrDefaultAsync(p => p.TokenAcceso == token && p.Activo);
     }
 

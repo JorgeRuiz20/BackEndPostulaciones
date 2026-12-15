@@ -201,12 +201,13 @@ public class AdminService : IAdminUseCase
         if (!string.IsNullOrWhiteSpace(request.PuestoDestino) && !ValidacionEntrada.EsTextoSeguro(request.PuestoDestino, 2, 150))
             throw new DomainException("El puesto destino no es válido.");
 
+        var modalidad = string.IsNullOrWhiteSpace(postulante.Modalidad) ? "Postulante" : postulante.Modalidad;
         var dniNuevo = request.Dni.Trim();
         if (!string.Equals(postulante.Dni, dniNuevo, StringComparison.Ordinal))
         {
-            var otro = await _postulanteRepo.ObtenerPorDniAsync(dniNuevo);
+            var otro = await _postulanteRepo.ObtenerPorDniYModalidadAsync(dniNuevo, modalidad);
             if (otro != null && otro.Id != postulante.Id)
-                throw new DomainException($"Ya existe otro postulante registrado con el DNI {dniNuevo}.");
+                throw new DomainException($"Ya existe otro registro activo en {(modalidad == "CambioPuesto" ? "Cambio de Puesto" : "Postulantes")} con el DNI {dniNuevo}.");
         }
 
         postulante.Dni = dniNuevo;
@@ -217,19 +218,26 @@ public class AdminService : IAdminUseCase
         postulante.AreaTrabajo = string.IsNullOrWhiteSpace(request.AreaTrabajo) ? null : request.AreaTrabajo.Trim();
         postulante.TipoPostulante = string.IsNullOrWhiteSpace(request.TipoPostulante) ? postulante.TipoPostulante : request.TipoPostulante.Trim();
         postulante.FuenteReclutamiento = string.IsNullOrWhiteSpace(request.FuenteReclutamiento) ? postulante.FuenteReclutamiento : request.FuenteReclutamiento.Trim();
-        if (request.CodigoTrabajador != null)
-            postulante.CodigoTrabajador = string.IsNullOrWhiteSpace(request.CodigoTrabajador) ? null : request.CodigoTrabajador.Trim().ToUpperInvariant();
-        if (request.AreaDestino != null)
-            postulante.AreaDestino = string.IsNullOrWhiteSpace(request.AreaDestino) ? null : request.AreaDestino.Trim();
-        if (request.PuestoDestino != null)
-            postulante.PuestoDestino = string.IsNullOrWhiteSpace(request.PuestoDestino) ? null : request.PuestoDestino.Trim();
+
+        if (string.Equals(modalidad, "CambioPuesto", StringComparison.OrdinalIgnoreCase))
+        {
+            postulante.CambioPuesto ??= new Domain.Entities.CambioPuesto { PostulanteId = postulante.Id, FechaRegistro = postulante.FechaCreacion };
+            postulante.CambioPuesto.AreaActual = postulante.AreaTrabajo;
+            postulante.CambioPuesto.PuestoActual = postulante.Puesto;
+            if (!string.IsNullOrWhiteSpace(request.CodigoTrabajador))
+                postulante.CambioPuesto.CodigoTrabajador = request.CodigoTrabajador.Trim().ToUpperInvariant();
+            if (!string.IsNullOrWhiteSpace(request.AreaDestino))
+                postulante.CambioPuesto.AreaDestino = request.AreaDestino.Trim();
+            if (!string.IsNullOrWhiteSpace(request.PuestoDestino))
+                postulante.CambioPuesto.PuestoDestino = request.PuestoDestino.Trim();
+        }
 
         await _postulanteRepo.ActualizarAsync(postulante);
         if (_areasPuestosRepo != null)
         {
             await _areasPuestosRepo.RegistrarSiNoExisteAsync(postulante.AreaTrabajo, postulante.Puesto);
-            if (!string.IsNullOrWhiteSpace(postulante.AreaDestino) || !string.IsNullOrWhiteSpace(postulante.PuestoDestino))
-                await _areasPuestosRepo.RegistrarSiNoExisteAsync(postulante.AreaDestino, postulante.PuestoDestino);
+            if (postulante.CambioPuesto != null)
+                await _areasPuestosRepo.RegistrarSiNoExisteAsync(postulante.CambioPuesto.AreaDestino, postulante.CambioPuesto.PuestoDestino);
         }
 
         return new PostulanteResumenDto
@@ -244,10 +252,10 @@ public class AdminService : IAdminUseCase
             FuenteReclutamiento = postulante.FuenteReclutamiento,
             ProcesoId = postulante.ProcesoId,
             Encargado = postulante.Encargado ?? "Administrador RR. HH.",
-            Modalidad = string.IsNullOrWhiteSpace(postulante.Modalidad) ? "Postulante" : postulante.Modalidad,
-            CodigoTrabajador = postulante.CodigoTrabajador,
-            AreaDestino = postulante.AreaDestino,
-            PuestoDestino = postulante.PuestoDestino,
+            Modalidad = modalidad,
+            CodigoTrabajador = postulante.CambioPuesto?.CodigoTrabajador,
+            AreaDestino = postulante.CambioPuesto?.AreaDestino,
+            PuestoDestino = postulante.CambioPuesto?.PuestoDestino,
             TokenAcceso = postulante.TokenAcceso,
             FechaEnvioCorreo = postulante.FechaEnvioCorreo,
             EstadoEnvioCorreo = postulante.EstadoEnvioCorreo,

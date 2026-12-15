@@ -137,26 +137,67 @@ using (var scope = app.Services.CreateScope())
     await conn.OpenAsync();
     try
     {
-        async Task AsegurarColumnaAsync(string columna, string definicion)
+        async Task<bool> ExisteColumnaAsync(string tabla, string columna)
         {
             using var checkCmd = conn.CreateCommand();
-            checkCmd.CommandText = "SELECT COUNT(*) FROM INFORMATION_SCHEMA.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'Postulantes' AND COLUMN_NAME = @col";
-            var param = checkCmd.CreateParameter();
-            param.ParameterName = "@col";
-            param.Value = columna;
-            checkCmd.Parameters.Add(param);
-            var exists = Convert.ToInt32(await checkCmd.ExecuteScalarAsync()) > 0;
-            if (!exists)
-            {
-                using var alterCmd = conn.CreateCommand();
-                alterCmd.CommandText = $"ALTER TABLE `Postulantes` ADD COLUMN `{columna}` {definicion}";
-                await alterCmd.ExecuteNonQueryAsync();
-            }
+            checkCmd.CommandText = "SELECT COUNT(*) FROM INFORMATION_SCHEMA.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = @tbl AND COLUMN_NAME = @col";
+            var pTbl = checkCmd.CreateParameter(); pTbl.ParameterName = "@tbl"; pTbl.Value = tabla; checkCmd.Parameters.Add(pTbl);
+            var pCol = checkCmd.CreateParameter(); pCol.ParameterName = "@col"; pCol.Value = columna; checkCmd.Parameters.Add(pCol);
+            return Convert.ToInt32(await checkCmd.ExecuteScalarAsync()) > 0;
         }
-        await AsegurarColumnaAsync("Modalidad", "VARCHAR(30) NOT NULL DEFAULT 'Postulante'");
-        await AsegurarColumnaAsync("CodigoTrabajador", "VARCHAR(40) NULL");
-        await AsegurarColumnaAsync("AreaDestino", "VARCHAR(150) NULL");
-        await AsegurarColumnaAsync("PuestoDestino", "VARCHAR(150) NULL");
+        async Task<bool> ExisteIndiceAsync(string tabla, string indice)
+        {
+            using var checkCmd = conn.CreateCommand();
+            checkCmd.CommandText = "SELECT COUNT(*) FROM INFORMATION_SCHEMA.STATISTICS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = @tbl AND INDEX_NAME = @idx";
+            var pTbl = checkCmd.CreateParameter(); pTbl.ParameterName = "@tbl"; pTbl.Value = tabla; checkCmd.Parameters.Add(pTbl);
+            var pIdx = checkCmd.CreateParameter(); pIdx.ParameterName = "@idx"; pIdx.Value = indice; checkCmd.Parameters.Add(pIdx);
+            return Convert.ToInt32(await checkCmd.ExecuteScalarAsync()) > 0;
+        }
+        async Task EjecutarSqlAsync(string sql)
+        {
+            using var cmd = conn.CreateCommand();
+            cmd.CommandText = sql;
+            await cmd.ExecuteNonQueryAsync();
+        }
+
+        if (!await ExisteColumnaAsync("Postulantes", "Modalidad"))
+            await EjecutarSqlAsync("ALTER TABLE `Postulantes` ADD COLUMN `Modalidad` VARCHAR(30) NOT NULL DEFAULT 'Postulante'");
+
+        if (!await ExisteIndiceAsync("Postulantes", "IX_Postulantes_Modalidad"))
+            await EjecutarSqlAsync("CREATE INDEX `IX_Postulantes_Modalidad` ON `Postulantes` (`Modalidad`)");
+
+        if (await ExisteIndiceAsync("Postulantes", "IX_Postulantes_DniActivo"))
+            await EjecutarSqlAsync("ALTER TABLE `Postulantes` DROP INDEX `IX_Postulantes_DniActivo`");
+        if (await ExisteColumnaAsync("Postulantes", "DniActivo"))
+            await EjecutarSqlAsync("ALTER TABLE `Postulantes` DROP COLUMN `DniActivo`");
+
+        if (!await ExisteColumnaAsync("Postulantes", "DniModalidadActivo"))
+            await EjecutarSqlAsync("ALTER TABLE `Postulantes` ADD COLUMN `DniModalidadActivo` VARCHAR(60) GENERATED ALWAYS AS (CASE WHEN `Activo` = 1 THEN CONCAT(`Modalidad`, ':', `Dni`) ELSE NULL END) STORED");
+        if (!await ExisteIndiceAsync("Postulantes", "IX_Postulantes_DniModalidadActivo"))
+            await EjecutarSqlAsync("CREATE UNIQUE INDEX `IX_Postulantes_DniModalidadActivo` ON `Postulantes` (`DniModalidadActivo`)");
+
+        await EjecutarSqlAsync(@"
+            CREATE TABLE IF NOT EXISTS `CambiosPuesto` (
+                `PostulanteId` CHAR(36) NOT NULL,
+                `CodigoTrabajador` VARCHAR(40) NOT NULL,
+                `AreaActual` VARCHAR(150) NULL,
+                `PuestoActual` VARCHAR(150) NOT NULL,
+                `AreaDestino` VARCHAR(150) NOT NULL,
+                `PuestoDestino` VARCHAR(150) NOT NULL,
+                `FechaRegistro` DATETIME(6) NOT NULL,
+                PRIMARY KEY (`PostulanteId`),
+                KEY `IX_CambiosPuesto_CodigoTrabajador` (`CodigoTrabajador`),
+                CONSTRAINT `FK_CambiosPuesto_Postulantes_PostulanteId` FOREIGN KEY (`PostulanteId`) REFERENCES `Postulantes` (`Id`) ON DELETE CASCADE
+            ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;");
+
+        if (await ExisteColumnaAsync("Postulantes", "CodigoTrabajador"))
+        {
+            await EjecutarSqlAsync(@"
+                INSERT IGNORE INTO `CambiosPuesto` (`PostulanteId`, `CodigoTrabajador`, `AreaActual`, `PuestoActual`, `AreaDestino`, `PuestoDestino`, `FechaRegistro`)
+                SELECT `Id`, COALESCE(NULLIF(`CodigoTrabajador`, ''), CONCAT('TRB-', `Dni`)), `AreaTrabajo`, `Puesto`, COALESCE(NULLIF(`AreaDestino`, ''), COALESCE(`AreaTrabajo`, '')), COALESCE(NULLIF(`PuestoDestino`, ''), `Puesto`), `FechaCreacion`
+                FROM `Postulantes`
+                WHERE `Modalidad` = 'CambioPuesto';");
+        }
     }
     finally
     {

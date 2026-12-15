@@ -60,9 +60,9 @@ public class RRHHService : IRRHHUseCase
                 FechaNacimiento = p.FechaNacimiento, FormacionAcademica = p.FormacionAcademica, Especialidad = p.Especialidad,
                 Celular = p.Celular, Encargado = p.Encargado ?? "Administrador RR. HH.",
                 Modalidad = string.IsNullOrWhiteSpace(p.Modalidad) ? "Postulante" : p.Modalidad,
-                CodigoTrabajador = p.CodigoTrabajador,
-                AreaDestino = p.AreaDestino,
-                PuestoDestino = p.PuestoDestino,
+                CodigoTrabajador = p.CambioPuesto?.CodigoTrabajador,
+                AreaDestino = p.CambioPuesto?.AreaDestino,
+                PuestoDestino = p.CambioPuesto?.PuestoDestino,
                 FechaInicioEvaluacion = evs.Where(e => e.FechaInicio.HasValue).Select(e => e.FechaInicio).OrderBy(f => f).FirstOrDefault(),
                 Id = p.Id,
                 Dni = p.Dni,
@@ -118,9 +118,9 @@ public class RRHHService : IRRHHUseCase
             TipoPostulante = p.TipoPostulante, AreaTrabajo = p.AreaTrabajo, FuenteReclutamiento = p.FuenteReclutamiento,
             FechaNacimiento = p.FechaNacimiento, FormacionAcademica = p.FormacionAcademica, Especialidad = p.Especialidad,
             Modalidad = string.IsNullOrWhiteSpace(p.Modalidad) ? "Postulante" : p.Modalidad,
-            CodigoTrabajador = p.CodigoTrabajador,
-            AreaDestino = p.AreaDestino,
-            PuestoDestino = p.PuestoDestino,
+            CodigoTrabajador = p.CambioPuesto?.CodigoTrabajador,
+            AreaDestino = p.CambioPuesto?.AreaDestino,
+            PuestoDestino = p.CambioPuesto?.PuestoDestino,
             Id = p.Id,
             Dni = p.Dni,
             Nombres = p.Nombres,
@@ -162,9 +162,13 @@ public class RRHHService : IRRHHUseCase
         if (!ValidacionEntrada.EsDniValido(request.Dni))
             throw new DomainException("El DNI del postulante debe tener exactamente 8 dígitos numéricos.");
 
-        var existente = await _postulanteRepo.ObtenerPorDniAsync(request.Dni.Trim());
+        var modalidad = string.Equals(request.Modalidad?.Trim(), "CambioPuesto", StringComparison.OrdinalIgnoreCase)
+            ? "CambioPuesto"
+            : "Postulante";
+
+        var existente = await _postulanteRepo.ObtenerPorDniYModalidadAsync(request.Dni.Trim(), modalidad);
         if (existente != null)
-            throw new DomainException($"Ya existe un postulante registrado con el DNI {request.Dni}.");
+            throw new DomainException($"Ya existe un registro activo en {(modalidad == "CambioPuesto" ? "Cambio de Puesto" : "Postulantes")} con el DNI {request.Dni}.");
 
         if (!ValidacionEntrada.EsTextoSeguro(request.Nombres, 2, 120) ||
             !ValidacionEntrada.EsTextoSeguro(request.Apellidos, 2, 120) ||
@@ -196,9 +200,6 @@ public class RRHHService : IRRHHUseCase
                 throw new DomainException("Una de las pruebas seleccionadas no existe en el catálogo.");
         }
 
-        var modalidad = string.Equals(request.Modalidad?.Trim(), "CambioPuesto", StringComparison.OrdinalIgnoreCase)
-            ? "CambioPuesto"
-            : "Postulante";
         if (modalidad == "CambioPuesto" && !ValidacionEntrada.EsTextoSeguro(request.CodigoTrabajador, 2, 40))
             throw new DomainException("El código del trabajador es obligatorio (entre 2 y 40 caracteres válidos) para Cambio de Puesto.");
         if (!string.IsNullOrWhiteSpace(request.CodigoTrabajador) && !ValidacionEntrada.EsTextoSeguro(request.CodigoTrabajador, 2, 40))
@@ -219,9 +220,6 @@ public class RRHHService : IRRHHUseCase
                 ? (string.IsNullOrWhiteSpace(request.FuenteReclutamiento) ? "Cambio de Puesto" : request.FuenteReclutamiento.Trim())
                 : request.FuenteReclutamiento?.Trim(),
             Modalidad = modalidad,
-            CodigoTrabajador = string.IsNullOrWhiteSpace(request.CodigoTrabajador) ? null : request.CodigoTrabajador.Trim().ToUpperInvariant(),
-            AreaDestino = string.IsNullOrWhiteSpace(request.AreaDestino) ? null : request.AreaDestino.Trim(),
-            PuestoDestino = string.IsNullOrWhiteSpace(request.PuestoDestino) ? null : request.PuestoDestino.Trim(),
             FechaNacimiento = request.FechaNacimiento,
             FormacionAcademica = request.FormacionAcademica?.Trim(),
             Especialidad = request.Especialidad?.Trim(),
@@ -234,6 +232,20 @@ public class RRHHService : IRRHHUseCase
             ProcesoId = string.IsNullOrWhiteSpace(request.ProcesoId) ? "PROC-2026-01" : request.ProcesoId.Trim(),
             FechaCreacion = DateTime.UtcNow
         };
+
+        if (modalidad == "CambioPuesto")
+        {
+            postulante.CambioPuesto = new CambioPuesto
+            {
+                PostulanteId = postulante.Id,
+                CodigoTrabajador = request.CodigoTrabajador!.Trim().ToUpperInvariant(),
+                AreaActual = postulante.AreaTrabajo,
+                PuestoActual = postulante.Puesto,
+                AreaDestino = request.AreaDestino!.Trim(),
+                PuestoDestino = request.PuestoDestino!.Trim(),
+                FechaRegistro = postulante.FechaCreacion
+            };
+        }
 
         postulante.Password = ProteccionClaves.Proteger(postulante, claveTemporal);
 
@@ -266,8 +278,8 @@ public class RRHHService : IRRHHUseCase
         if (_areasPuestosRepo != null)
         {
             await _areasPuestosRepo.RegistrarSiNoExisteAsync(postulante.AreaTrabajo, postulante.Puesto);
-            if (!string.IsNullOrWhiteSpace(postulante.AreaDestino) || !string.IsNullOrWhiteSpace(postulante.PuestoDestino))
-                await _areasPuestosRepo.RegistrarSiNoExisteAsync(postulante.AreaDestino, postulante.PuestoDestino);
+            if (postulante.CambioPuesto != null)
+                await _areasPuestosRepo.RegistrarSiNoExisteAsync(postulante.CambioPuesto.AreaDestino, postulante.CambioPuesto.PuestoDestino);
         }
 
         // Envío de correo
@@ -287,9 +299,9 @@ public class RRHHService : IRRHHUseCase
             ProcesoId = postulante.ProcesoId,
             Encargado = postulante.Encargado,
             Modalidad = postulante.Modalidad,
-            CodigoTrabajador = postulante.CodigoTrabajador,
-            AreaDestino = postulante.AreaDestino,
-            PuestoDestino = postulante.PuestoDestino,
+            CodigoTrabajador = postulante.CambioPuesto?.CodigoTrabajador,
+            AreaDestino = postulante.CambioPuesto?.AreaDestino,
+            PuestoDestino = postulante.CambioPuesto?.PuestoDestino,
             TokenAcceso = postulante.TokenAcceso,
             EstadoGeneral = "No iniciado",
             PruebasPendientes = listaEv.Count,
@@ -394,8 +406,12 @@ public class RRHHService : IRRHHUseCase
                 var (discRes, icRes, waisRes, resumenCalculado, _) = CalcularAnalisisEvaluacion(e, gruposDisc, itemsIc, itemsAnalogias, itemsComprension);
                 resultado.Add(new ReporteFilaExcelDto
                 {
+                    PostulanteId = p.Id,
                     Modalidad = string.IsNullOrWhiteSpace(p.Modalidad) ? "Postulante" : p.Modalidad,
-                    CodigoTrabajador = p.CodigoTrabajador,
+                    CodigoTrabajador = p.CambioPuesto?.CodigoTrabajador,
+                    AreaTrabajo = p.AreaTrabajo,
+                    AreaDestino = p.CambioPuesto?.AreaDestino,
+                    PuestoDestino = p.CambioPuesto?.PuestoDestino,
                     Dni = p.Dni,
                     Nombres = p.Nombres,
                     Apellidos = p.Apellidos,

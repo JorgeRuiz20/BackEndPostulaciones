@@ -8,6 +8,7 @@ public interface IPostulanteRepository
     Task<List<Postulante>> ObtenerTodosAsync();
     Task<Postulante?> ObtenerPorIdAsync(Guid id);
     Task<Postulante?> ObtenerPorDniAsync(string dni);
+    Task<Postulante?> ObtenerPorDniYModalidadAsync(string dni, string modalidad);
     Task<Postulante?> ObtenerPorTokenAsync(string token);
     Task CrearAsync(Postulante postulante);
     Task CrearConEvaluacionesAsync(Postulante postulante, IReadOnlyCollection<EvaluacionAsignada> evaluaciones);

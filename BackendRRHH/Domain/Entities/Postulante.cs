@@ -17,9 +17,7 @@ public class Postulante
     public string? Celular { get; set; }
     public string? Encargado { get; set; }
     public string Modalidad { get; set; } = "Postulante";
-    public string? CodigoTrabajador { get; set; }
-    public string? AreaDestino { get; set; }
-    public string? PuestoDestino { get; set; }
+    public CambioPuesto? CambioPuesto { get; set; }
     public string ProcesoId { get; set; } = "PROC-2026-01";
     public string TokenAcceso { get; set; } = Guid.NewGuid().ToString("N");
     public string Password { get; set; } = string.Empty;

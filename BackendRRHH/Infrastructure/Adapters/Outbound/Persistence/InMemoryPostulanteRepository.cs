@@ -68,6 +68,12 @@ public class InMemoryPostulanteRepository : IPostulanteRepository
         return Task.FromResult(p);
     }
 
+    public Task<Postulante?> ObtenerPorDniYModalidadAsync(string dni, string modalidad)
+    {
+        var p = _postulantes.Values.FirstOrDefault(x => x.Dni.Equals(dni, StringComparison.OrdinalIgnoreCase) && x.Modalidad.Equals(modalidad, StringComparison.OrdinalIgnoreCase) && x.Activo);
+        return Task.FromResult(p);
+    }
+
     public Task<Postulante?> ObtenerPorTokenAsync(string token)
     {
         var p = _postulantes.Values.FirstOrDefault(x => x.TokenAcceso.Equals(token, StringComparison.OrdinalIgnoreCase) && x.Activo);

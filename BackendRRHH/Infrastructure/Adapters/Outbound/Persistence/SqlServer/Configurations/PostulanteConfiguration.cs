@@ -36,9 +36,6 @@ public class PostulanteConfiguration : IEntityTypeConfiguration<Postulante>
         builder.Property(p => p.AreaTrabajo).HasMaxLength(150);
         builder.Property(p => p.FuenteReclutamiento).HasMaxLength(80);
         builder.Property(p => p.Modalidad).IsRequired().HasMaxLength(30).HasDefaultValue("Postulante");
-        builder.Property(p => p.CodigoTrabajador).HasMaxLength(40);
-        builder.Property(p => p.AreaDestino).HasMaxLength(150);
-        builder.Property(p => p.PuestoDestino).HasMaxLength(150);
 
         builder.Property(p => p.ProcesoId)
             .IsRequired()
@@ -58,10 +55,11 @@ public class PostulanteConfiguration : IEntityTypeConfiguration<Postulante>
 
         builder.Ignore(p => p.NombreCompleto);
 
-        builder.Property<string?>("DniActivo")
-            .HasMaxLength(20)
-            .HasComputedColumnSql("CASE WHEN `Activo` = 1 THEN `Dni` ELSE NULL END", stored: true);
-        builder.HasIndex("DniActivo").IsUnique();
+        builder.Property<string?>("DniModalidadActivo")
+            .HasMaxLength(60)
+            .HasComputedColumnSql("CASE WHEN `Activo` = 1 THEN CONCAT(`Modalidad`, ':', `Dni`) ELSE NULL END", stored: true);
+        builder.HasIndex("DniModalidadActivo").IsUnique();
+        builder.HasIndex(p => p.Modalidad);
 
         builder.HasIndex(p => p.TokenAcceso)
             .IsUnique();

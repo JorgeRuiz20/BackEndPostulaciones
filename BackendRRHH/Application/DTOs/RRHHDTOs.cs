@@ -114,8 +114,12 @@ public class DetalleEvaluacionPostulanteDto
 
 public class ReporteFilaExcelDto
 {
+    public Guid PostulanteId { get; set; }
     public string Modalidad { get; set; } = "Postulante";
     public string? CodigoTrabajador { get; set; }
+    public string? AreaTrabajo { get; set; }
+    public string? AreaDestino { get; set; }
+    public string? PuestoDestino { get; set; }
     public string Dni { get; set; } = string.Empty;
     public string Nombres { get; set; } = string.Empty;
     public string Apellidos { get; set; } = string.Empty;
