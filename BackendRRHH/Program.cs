@@ -176,9 +176,25 @@ using (var scope = app.Services.CreateScope())
         if (!await ExisteIndiceAsync("Postulantes", "IX_Postulantes_DniModalidadActivo"))
             await EjecutarSqlAsync("CREATE UNIQUE INDEX `IX_Postulantes_DniModalidadActivo` ON `Postulantes` (`DniModalidadActivo`)");
 
-        await EjecutarSqlAsync(@"
+        string postulanteIdDef = "CHAR(36) NOT NULL";
+        using (var idCmd = conn.CreateCommand())
+        {
+            idCmd.CommandText = "SELECT COLUMN_TYPE, CHARACTER_SET_NAME, COLLATION_NAME FROM INFORMATION_SCHEMA.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'Postulantes' AND COLUMN_NAME = 'Id'";
+            using var reader = await idCmd.ExecuteReaderAsync();
+            if (await reader.ReadAsync())
+            {
+                var colType = reader.GetString(0);
+                var charset = reader.IsDBNull(1) ? null : reader.GetString(1);
+                var collation = reader.IsDBNull(2) ? null : reader.GetString(2);
+                postulanteIdDef = charset != null && collation != null
+                    ? $"{colType} CHARACTER SET {charset} COLLATE {collation} NOT NULL"
+                    : $"{colType} NOT NULL";
+            }
+        }
+
+        await EjecutarSqlAsync($@"
             CREATE TABLE IF NOT EXISTS `CambiosPuesto` (
-                `PostulanteId` CHAR(36) NOT NULL,
+                `PostulanteId` {postulanteIdDef},
                 `CodigoTrabajador` VARCHAR(40) NOT NULL,
                 `AreaActual` VARCHAR(150) NULL,
                 `PuestoActual` VARCHAR(150) NOT NULL,
