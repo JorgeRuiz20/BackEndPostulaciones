@@ -192,6 +192,14 @@ public class AdminService : IAdminUseCase
             throw new DomainException("El correo electrónico no es válido.");
         if (!string.IsNullOrWhiteSpace(request.AreaTrabajo) && !ValidacionEntrada.EsTextoSeguro(request.AreaTrabajo, 2, 150))
             throw new DomainException("El área de trabajo no es válida.");
+        if (!string.IsNullOrWhiteSpace(request.CodigoTrabajador) && !ValidacionEntrada.EsTextoSeguro(request.CodigoTrabajador, 2, 40))
+            throw new DomainException("El código del trabajador no es válido.");
+        if (string.Equals(postulante.Modalidad, "CambioPuesto", StringComparison.OrdinalIgnoreCase) && string.IsNullOrWhiteSpace(request.CodigoTrabajador))
+            throw new DomainException("El código del trabajador es obligatorio para Cambio de Puesto.");
+        if (!string.IsNullOrWhiteSpace(request.AreaDestino) && !ValidacionEntrada.EsTextoSeguro(request.AreaDestino, 2, 150))
+            throw new DomainException("El área destino no es válida.");
+        if (!string.IsNullOrWhiteSpace(request.PuestoDestino) && !ValidacionEntrada.EsTextoSeguro(request.PuestoDestino, 2, 150))
+            throw new DomainException("El puesto destino no es válido.");
 
         var dniNuevo = request.Dni.Trim();
         if (!string.Equals(postulante.Dni, dniNuevo, StringComparison.Ordinal))
@@ -209,10 +217,20 @@ public class AdminService : IAdminUseCase
         postulante.AreaTrabajo = string.IsNullOrWhiteSpace(request.AreaTrabajo) ? null : request.AreaTrabajo.Trim();
         postulante.TipoPostulante = string.IsNullOrWhiteSpace(request.TipoPostulante) ? postulante.TipoPostulante : request.TipoPostulante.Trim();
         postulante.FuenteReclutamiento = string.IsNullOrWhiteSpace(request.FuenteReclutamiento) ? postulante.FuenteReclutamiento : request.FuenteReclutamiento.Trim();
+        if (request.CodigoTrabajador != null)
+            postulante.CodigoTrabajador = string.IsNullOrWhiteSpace(request.CodigoTrabajador) ? null : request.CodigoTrabajador.Trim().ToUpperInvariant();
+        if (request.AreaDestino != null)
+            postulante.AreaDestino = string.IsNullOrWhiteSpace(request.AreaDestino) ? null : request.AreaDestino.Trim();
+        if (request.PuestoDestino != null)
+            postulante.PuestoDestino = string.IsNullOrWhiteSpace(request.PuestoDestino) ? null : request.PuestoDestino.Trim();
 
         await _postulanteRepo.ActualizarAsync(postulante);
         if (_areasPuestosRepo != null)
+        {
             await _areasPuestosRepo.RegistrarSiNoExisteAsync(postulante.AreaTrabajo, postulante.Puesto);
+            if (!string.IsNullOrWhiteSpace(postulante.AreaDestino) || !string.IsNullOrWhiteSpace(postulante.PuestoDestino))
+                await _areasPuestosRepo.RegistrarSiNoExisteAsync(postulante.AreaDestino, postulante.PuestoDestino);
+        }
 
         return new PostulanteResumenDto
         {
@@ -226,6 +244,10 @@ public class AdminService : IAdminUseCase
             FuenteReclutamiento = postulante.FuenteReclutamiento,
             ProcesoId = postulante.ProcesoId,
             Encargado = postulante.Encargado ?? "Administrador RR. HH.",
+            Modalidad = string.IsNullOrWhiteSpace(postulante.Modalidad) ? "Postulante" : postulante.Modalidad,
+            CodigoTrabajador = postulante.CodigoTrabajador,
+            AreaDestino = postulante.AreaDestino,
+            PuestoDestino = postulante.PuestoDestino,
             TokenAcceso = postulante.TokenAcceso,
             FechaEnvioCorreo = postulante.FechaEnvioCorreo,
             EstadoEnvioCorreo = postulante.EstadoEnvioCorreo,

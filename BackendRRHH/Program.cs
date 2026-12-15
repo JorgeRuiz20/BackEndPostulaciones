@@ -130,6 +130,40 @@ builder.Services.AddScoped<ICatalogoUseCase, CatalogoService>();
 
 var app = builder.Build();
 
+using (var scope = app.Services.CreateScope())
+{
+    var db = scope.ServiceProvider.GetRequiredService<EvaluacionesDbContext>();
+    var conn = db.Database.GetDbConnection();
+    await conn.OpenAsync();
+    try
+    {
+        async Task AsegurarColumnaAsync(string columna, string definicion)
+        {
+            using var checkCmd = conn.CreateCommand();
+            checkCmd.CommandText = "SELECT COUNT(*) FROM INFORMATION_SCHEMA.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'Postulantes' AND COLUMN_NAME = @col";
+            var param = checkCmd.CreateParameter();
+            param.ParameterName = "@col";
+            param.Value = columna;
+            checkCmd.Parameters.Add(param);
+            var exists = Convert.ToInt32(await checkCmd.ExecuteScalarAsync()) > 0;
+            if (!exists)
+            {
+                using var alterCmd = conn.CreateCommand();
+                alterCmd.CommandText = $"ALTER TABLE `Postulantes` ADD COLUMN `{columna}` {definicion}";
+                await alterCmd.ExecuteNonQueryAsync();
+            }
+        }
+        await AsegurarColumnaAsync("Modalidad", "VARCHAR(30) NOT NULL DEFAULT 'Postulante'");
+        await AsegurarColumnaAsync("CodigoTrabajador", "VARCHAR(40) NULL");
+        await AsegurarColumnaAsync("AreaDestino", "VARCHAR(150) NULL");
+        await AsegurarColumnaAsync("PuestoDestino", "VARCHAR(150) NULL");
+    }
+    finally
+    {
+        await conn.CloseAsync();
+    }
+}
+
 app.Use(async (context, next) =>
 {
     try { await next(); }

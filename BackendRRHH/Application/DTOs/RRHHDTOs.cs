@@ -13,6 +13,10 @@ public class PostulanteResumenDto
     public string? Especialidad { get; set; }
     public string? Celular { get; set; }
     public string? Encargado { get; set; }
+    public string Modalidad { get; set; } = "Postulante";
+    public string? CodigoTrabajador { get; set; }
+    public string? AreaDestino { get; set; }
+    public string? PuestoDestino { get; set; }
     public DateTime? FechaInicioEvaluacion { get; set; }
     public Guid Id { get; set; }
     public string Dni { get; set; } = string.Empty;
@@ -46,6 +50,10 @@ public class CrearPostulanteRequest
     public string? FormacionAcademica { get; set; }
     public string? Especialidad { get; set; }
     public string? Encargado { get; set; }
+    public string? Modalidad { get; set; }
+    public string? CodigoTrabajador { get; set; }
+    public string? AreaDestino { get; set; }
+    public string? PuestoDestino { get; set; }
     public string Dni { get; set; } = string.Empty;
     public string Nombres { get; set; } = string.Empty;
     public string Apellidos { get; set; } = string.Empty;
@@ -66,6 +74,10 @@ public class DetallePostulanteDto
     public string? Especialidad { get; set; }
     public string? Celular { get; set; }
     public string? Encargado { get; set; }
+    public string Modalidad { get; set; } = "Postulante";
+    public string? CodigoTrabajador { get; set; }
+    public string? AreaDestino { get; set; }
+    public string? PuestoDestino { get; set; }
     public DateTime? FechaInicioEvaluacion { get; set; }
     public Guid Id { get; set; }
     public string Dni { get; set; } = string.Empty;
@@ -102,6 +114,8 @@ public class DetalleEvaluacionPostulanteDto
 
 public class ReporteFilaExcelDto
 {
+    public string Modalidad { get; set; } = "Postulante";
+    public string? CodigoTrabajador { get; set; }
     public string Dni { get; set; } = string.Empty;
     public string Nombres { get; set; } = string.Empty;
     public string Apellidos { get; set; } = string.Empty;

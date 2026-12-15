@@ -35,6 +35,10 @@ public class PostulanteConfiguration : IEntityTypeConfiguration<Postulante>
         builder.Property(p => p.TipoPostulante).HasMaxLength(30);
         builder.Property(p => p.AreaTrabajo).HasMaxLength(150);
         builder.Property(p => p.FuenteReclutamiento).HasMaxLength(80);
+        builder.Property(p => p.Modalidad).IsRequired().HasMaxLength(30).HasDefaultValue("Postulante");
+        builder.Property(p => p.CodigoTrabajador).HasMaxLength(40);
+        builder.Property(p => p.AreaDestino).HasMaxLength(150);
+        builder.Property(p => p.PuestoDestino).HasMaxLength(150);
 
         builder.Property(p => p.ProcesoId)
             .IsRequired()
