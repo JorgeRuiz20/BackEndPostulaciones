@@ -62,7 +62,25 @@ builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
         {
             OnTokenValidated = async context =>
             {
-                if (context.Principal?.IsInRole("Postulante") != true) return;
+                if (context.Principal?.IsInRole("Postulante") != true)
+                {
+                    var sub = context.Principal?.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value
+                        ?? context.Principal?.FindFirst("sub")?.Value;
+                    if (!Guid.TryParse(sub, out var usuarioId))
+                    {
+                        context.Fail("Sesión de usuario inválida.");
+                        return;
+                    }
+                    if (usuarioId == Guid.Parse("88888888-8888-8888-8888-888888888888"))
+                        return;
+                    var usuariosRepo = context.HttpContext.RequestServices.GetRequiredService<IUsuarioRRHHRepository>();
+                    var usuario = await usuariosRepo.ObtenerPorIdAsync(usuarioId);
+                    if (usuario == null || !usuario.Activo || !context.Principal!.IsInRole(usuario.Rol))
+                    {
+                        context.Fail("Tu usuario ha sido deshabilitado o sus permisos cambiaron.");
+                    }
+                    return;
+                }
                 var id = context.Principal.FindFirst("postulanteId")?.Value;
                 var version = context.Principal.FindFirst("versionAcceso")?.Value;
                 if (!Guid.TryParse(id, out var postulanteId) || string.IsNullOrEmpty(version))
