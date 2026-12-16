@@ -59,8 +59,8 @@ public class PostulanteController : ControllerBase
         if (p == null) return NotFound(new { mensaje = "Postulante no encontrado." });
 
         p.FechaNacimiento = req.FechaNacimiento.Value.Date;
-        p.FormacionAcademica = req.FormacionAcademica.Trim();
-        p.Especialidad = req.Especialidad.Trim();
+        p.FormacionAcademica = req.FormacionAcademica.Trim().ToUpperInvariant();
+        p.Especialidad = req.Especialidad.Trim().ToUpperInvariant();
         p.Celular = req.Celular.Trim();
         await _postulanteRepo.ActualizarAsync(p);
         return Ok(new { fichaCompleta = true });

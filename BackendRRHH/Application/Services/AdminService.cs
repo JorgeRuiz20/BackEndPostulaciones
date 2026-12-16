@@ -73,8 +73,8 @@ public class AdminService : IAdminUseCase
         var usuario = new UsuarioRRHH
         {
             Username = request.Username.Trim().ToLowerInvariant(),
-            Nombres = request.Nombres.Trim(),
-            Email = string.IsNullOrWhiteSpace(request.Email) ? null : request.Email.Trim(),
+            Nombres = request.Nombres.Trim().ToUpperInvariant(),
+            Email = string.IsNullOrWhiteSpace(request.Email) ? null : request.Email.Trim().ToLowerInvariant(),
             Rol = rolNormalizado,
             Activo = true
         };
@@ -118,8 +118,8 @@ public class AdminService : IAdminUseCase
         if (!string.IsNullOrWhiteSpace(request.Email) && !ValidacionEntrada.EsEmailValido(request.Email))
             throw new DomainException("El correo electrónico no es válido.");
 
-        usuario.Nombres = request.Nombres.Trim();
-        usuario.Email = string.IsNullOrWhiteSpace(request.Email) ? null : request.Email.Trim();
+        usuario.Nombres = request.Nombres.Trim().ToUpperInvariant();
+        usuario.Email = string.IsNullOrWhiteSpace(request.Email) ? null : request.Email.Trim().ToLowerInvariant();
         usuario.Rol = rolDestino;
         usuario.Activo = request.Activo;
 
@@ -211,13 +211,13 @@ public class AdminService : IAdminUseCase
         }
 
         postulante.Dni = dniNuevo;
-        postulante.Nombres = request.Nombres.Trim();
-        postulante.Apellidos = request.Apellidos.Trim();
-        postulante.Email = request.Email.Trim();
-        postulante.Puesto = request.Puesto.Trim();
-        postulante.AreaTrabajo = string.IsNullOrWhiteSpace(request.AreaTrabajo) ? null : request.AreaTrabajo.Trim();
+        postulante.Nombres = request.Nombres.Trim().ToUpperInvariant();
+        postulante.Apellidos = request.Apellidos.Trim().ToUpperInvariant();
+        postulante.Email = request.Email.Trim().ToLowerInvariant();
+        postulante.Puesto = request.Puesto.Trim().ToUpperInvariant();
+        postulante.AreaTrabajo = string.IsNullOrWhiteSpace(request.AreaTrabajo) ? null : request.AreaTrabajo.Trim().ToUpperInvariant();
         postulante.TipoPostulante = string.IsNullOrWhiteSpace(request.TipoPostulante) ? postulante.TipoPostulante : request.TipoPostulante.Trim();
-        postulante.FuenteReclutamiento = string.IsNullOrWhiteSpace(request.FuenteReclutamiento) ? postulante.FuenteReclutamiento : request.FuenteReclutamiento.Trim();
+        postulante.FuenteReclutamiento = string.IsNullOrWhiteSpace(request.FuenteReclutamiento) ? postulante.FuenteReclutamiento : request.FuenteReclutamiento.Trim().ToUpperInvariant();
 
         if (string.Equals(modalidad, "CambioPuesto", StringComparison.OrdinalIgnoreCase))
         {
@@ -227,11 +227,11 @@ public class AdminService : IAdminUseCase
             if (!string.IsNullOrWhiteSpace(request.CodigoTrabajador))
                 postulante.CambioPuesto.CodigoTrabajador = request.CodigoTrabajador.Trim().ToUpperInvariant();
             if (!string.IsNullOrWhiteSpace(request.MotivoCambio))
-                postulante.CambioPuesto.Motivo = request.MotivoCambio.Trim();
+                postulante.CambioPuesto.Motivo = request.MotivoCambio.Trim().ToUpperInvariant();
             if (!string.IsNullOrWhiteSpace(request.AreaDestino))
-                postulante.CambioPuesto.AreaDestino = request.AreaDestino.Trim();
+                postulante.CambioPuesto.AreaDestino = request.AreaDestino.Trim().ToUpperInvariant();
             if (!string.IsNullOrWhiteSpace(request.PuestoDestino))
-                postulante.CambioPuesto.PuestoDestino = request.PuestoDestino.Trim();
+                postulante.CambioPuesto.PuestoDestino = request.PuestoDestino.Trim().ToUpperInvariant();
         }
 
         await _postulanteRepo.ActualizarAsync(postulante);

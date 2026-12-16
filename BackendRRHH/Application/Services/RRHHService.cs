@@ -234,21 +234,21 @@ public class RRHHService : IRRHHUseCase
         var postulante = new Postulante
         {
             TipoPostulante = request.TipoPostulante?.Trim(),
-            AreaTrabajo = request.AreaTrabajo?.Trim(),
+            AreaTrabajo = request.AreaTrabajo?.Trim().ToUpperInvariant(),
             FuenteReclutamiento = modalidad == "CambioPuesto"
-                ? motivoCambio
-                : request.FuenteReclutamiento?.Trim(),
+                ? motivoCambio.ToUpperInvariant()
+                : request.FuenteReclutamiento?.Trim().ToUpperInvariant(),
             Modalidad = modalidad,
             FechaNacimiento = request.FechaNacimiento,
-            FormacionAcademica = request.FormacionAcademica?.Trim(),
-            Especialidad = request.Especialidad?.Trim(),
-            Encargado = request.Encargado?.Trim() ?? "Administrador RR. HH.",
+            FormacionAcademica = request.FormacionAcademica?.Trim().ToUpperInvariant(),
+            Especialidad = request.Especialidad?.Trim().ToUpperInvariant(),
+            Encargado = (request.Encargado?.Trim() ?? "Administrador RR. HH.").ToUpperInvariant(),
             Dni = request.Dni.Trim(),
-            Nombres = request.Nombres.Trim(),
-            Apellidos = request.Apellidos.Trim(),
-            Email = request.Email.Trim(),
-            Puesto = request.Puesto.Trim(),
-            ProcesoId = string.IsNullOrWhiteSpace(request.ProcesoId) ? "PROC-2026-01" : request.ProcesoId.Trim(),
+            Nombres = request.Nombres.Trim().ToUpperInvariant(),
+            Apellidos = request.Apellidos.Trim().ToUpperInvariant(),
+            Email = request.Email.Trim().ToLowerInvariant(),
+            Puesto = request.Puesto.Trim().ToUpperInvariant(),
+            ProcesoId = string.IsNullOrWhiteSpace(request.ProcesoId) ? "PROC-2026-01" : request.ProcesoId.Trim().ToUpperInvariant(),
             FechaCreacion = DateTime.UtcNow
         };
 
@@ -258,11 +258,11 @@ public class RRHHService : IRRHHUseCase
             {
                 PostulanteId = postulante.Id,
                 CodigoTrabajador = request.CodigoTrabajador!.Trim().ToUpperInvariant(),
-                Motivo = motivoCambio,
+                Motivo = motivoCambio.ToUpperInvariant(),
                 AreaActual = postulante.AreaTrabajo,
                 PuestoActual = postulante.Puesto,
-                AreaDestino = areaDestFinal ?? string.Empty,
-                PuestoDestino = puestoDestFinal,
+                AreaDestino = (areaDestFinal ?? string.Empty).ToUpperInvariant(),
+                PuestoDestino = puestoDestFinal.ToUpperInvariant(),
                 FechaRegistro = postulante.FechaCreacion
             };
         }
