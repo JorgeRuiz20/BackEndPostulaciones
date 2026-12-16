@@ -14,4 +14,7 @@ public interface IPostulanteRepository
     Task CrearConEvaluacionesAsync(Postulante postulante, IReadOnlyCollection<EvaluacionAsignada> evaluaciones);
     Task ActualizarAsync(Postulante postulante);
     Task EliminarAsync(Guid id);
+    Task GuardarCvAsync(PostulanteCv cv);
+    Task<PostulanteCv?> ObtenerCvPorPostulanteIdAsync(Guid postulanteId);
+    Task<Dictionary<Guid, string>> ObtenerNombresCvAsync();
 }

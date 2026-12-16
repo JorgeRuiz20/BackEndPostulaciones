@@ -11,6 +11,7 @@ public class EvaluacionesDbContext : DbContext
     }
 
     public DbSet<Postulante> Postulantes => Set<Postulante>();
+    public DbSet<PostulanteCv> PostulantesCv => Set<PostulanteCv>();
     public DbSet<CambioPuesto> CambiosPuesto => Set<CambioPuesto>();
     public DbSet<EvaluacionAsignada> EvaluacionesAsignadas => Set<EvaluacionAsignada>();
     public DbSet<UsuarioRRHH> UsuariosRRHH => Set<UsuarioRRHH>();

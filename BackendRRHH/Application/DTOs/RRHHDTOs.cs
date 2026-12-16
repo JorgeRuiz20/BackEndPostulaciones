@@ -34,6 +34,8 @@ public class PostulanteResumenDto
     public DateTime? FechaEnvioCorreo { get; set; }
     public string EstadoEnvioCorreo { get; set; } = "Pendiente";
     public DateTime FechaCreacion { get; set; }
+    public bool TieneCv { get; set; }
+    public string? NombreArchivoCv { get; set; }
 }
 
 public class AsignacionPruebaConfig
@@ -91,6 +93,8 @@ public class DetallePostulanteDto
     public string ProcesoId { get; set; } = string.Empty;
     public string TokenAcceso { get; set; } = string.Empty;
     public DateTime? FechaEnvioCorreo { get; set; }
+    public bool TieneCv { get; set; }
+    public string? NombreArchivoCv { get; set; }
     public List<DetalleEvaluacionPostulanteDto> Evaluaciones { get; set; } = new();
 }
 

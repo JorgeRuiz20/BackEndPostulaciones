@@ -1,4 +1,5 @@
 using BackendRRHH.Application.DTOs;
+using BackendRRHH.Domain.Entities;
 
 namespace BackendRRHH.Application.Ports.Inbound;
 
@@ -11,4 +12,5 @@ public interface IRRHHUseCase
     Task<bool> ReenviarAccesoAsync(Guid postulanteId);
     Task<string> RestablecerAccesoAsync(Guid postulanteId);
     Task<List<ReporteFilaExcelDto>> GenerarReporteExportacionAsync();
+    Task<PostulanteCv?> ObtenerCvPostulanteAsync(Guid postulanteId);
 }

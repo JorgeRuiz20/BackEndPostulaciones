@@ -34,6 +34,7 @@ public class RRHHService : IRRHHUseCase
     {
         var postulantes = await _postulanteRepo.ObtenerTodosAsync();
         var evaluacionesPorPostulante = (await _evaluacionRepo.ObtenerTodasAsync()).ToLookup(e => e.PostulanteId);
+        var nombresCv = await _postulanteRepo.ObtenerNombresCvAsync();
         var lista = new List<PostulanteResumenDto>();
 
         foreach (var p in postulantes)
@@ -79,7 +80,9 @@ public class RRHHService : IRRHHUseCase
                 TotalPruebas = total,
                 FechaEnvioCorreo = p.FechaEnvioCorreo,
                 EstadoEnvioCorreo = p.EstadoEnvioCorreo,
-                FechaCreacion = p.FechaCreacion
+                FechaCreacion = p.FechaCreacion,
+                TieneCv = nombresCv.ContainsKey(p.Id),
+                NombreArchivoCv = nombresCv.TryGetValue(p.Id, out var nombreCv) ? nombreCv : null
             };
 
             lista.Add(dto);
@@ -113,6 +116,7 @@ public class RRHHService : IRRHHUseCase
 
         var evs = await _evaluacionRepo.ObtenerPorPostulanteIdAsync(postulanteId);
         var (gruposDisc, itemsIc, itemsAnalogias, itemsComprension) = await ObtenerCriteriosCatalogoAsync();
+        var cv = await _postulanteRepo.ObtenerCvPorPostulanteIdAsync(postulanteId);
 
         return new DetallePostulanteDto
         {
@@ -132,6 +136,8 @@ public class RRHHService : IRRHHUseCase
             ProcesoId = p.ProcesoId,
             TokenAcceso = p.TokenAcceso,
             FechaEnvioCorreo = p.FechaEnvioCorreo,
+            TieneCv = cv != null,
+            NombreArchivoCv = cv?.NombreArchivo,
             Evaluaciones = evs.Select(e =>
             {
                 var (discRes, icRes, waisRes, resumenCalculado, puntajeCalculado) = CalcularAnalisisEvaluacion(e, gruposDisc, itemsIc, itemsAnalogias, itemsComprension);
@@ -514,5 +520,10 @@ public class RRHHService : IRRHHUseCase
         }
 
         return (null, null, null, null, null);
+    }
+
+    public Task<PostulanteCv?> ObtenerCvPostulanteAsync(Guid postulanteId)
+    {
+        return _postulanteRepo.ObtenerCvPorPostulanteIdAsync(postulanteId);
     }
 }

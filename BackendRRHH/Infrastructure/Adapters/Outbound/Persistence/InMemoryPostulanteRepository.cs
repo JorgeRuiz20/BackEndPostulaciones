@@ -8,6 +8,9 @@ public class InMemoryPostulanteRepository : IPostulanteRepository
 {
     public Task CrearConEvaluacionesAsync(Postulante postulante, IReadOnlyCollection<EvaluacionAsignada> evaluaciones) => throw new NotSupportedException("El registro requiere persistencia transaccional.");
     public Task<bool> CerrarSesionYPausarAsync(Guid postulanteId, Guid? evaluacionId, string? respuestas) => throw new NotSupportedException("El cierre requiere persistencia transaccional.");
+    public Task GuardarCvAsync(PostulanteCv cv) => Task.CompletedTask;
+    public Task<PostulanteCv?> ObtenerCvPorPostulanteIdAsync(Guid postulanteId) => Task.FromResult<PostulanteCv?>(null);
+    public Task<Dictionary<Guid, string>> ObtenerNombresCvAsync() => Task.FromResult(new Dictionary<Guid, string>());
     private readonly ConcurrentDictionary<Guid, Postulante> _postulantes = new();
 
     public InMemoryPostulanteRepository()

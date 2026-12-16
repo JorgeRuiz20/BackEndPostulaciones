@@ -107,4 +107,35 @@ public class SqlServerPostulanteRepository : IPostulanteRepository
             await _context.SaveChangesAsync();
         }
     }
+
+    public async Task GuardarCvAsync(PostulanteCv cv)
+    {
+        var existente = await _context.PostulantesCv.FirstOrDefaultAsync(x => x.PostulanteId == cv.PostulanteId);
+        if (existente == null)
+        {
+            _context.PostulantesCv.Add(cv);
+        }
+        else
+        {
+            existente.NombreArchivo = cv.NombreArchivo;
+            existente.TipoMime = cv.TipoMime;
+            existente.TamanoBytes = cv.TamanoBytes;
+            existente.Contenido = cv.Contenido;
+            existente.FechaSubida = cv.FechaSubida;
+        }
+        await _context.SaveChangesAsync();
+    }
+
+    public async Task<PostulanteCv?> ObtenerCvPorPostulanteIdAsync(Guid postulanteId)
+    {
+        return await _context.PostulantesCv.AsNoTracking().FirstOrDefaultAsync(x => x.PostulanteId == postulanteId);
+    }
+
+    public async Task<Dictionary<Guid, string>> ObtenerNombresCvAsync()
+    {
+        return await _context.PostulantesCv
+            .AsNoTracking()
+            .Select(x => new { x.PostulanteId, x.NombreArchivo })
+            .ToDictionaryAsync(x => x.PostulanteId, x => x.NombreArchivo);
+    }
 }

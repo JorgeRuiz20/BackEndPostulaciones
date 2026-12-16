@@ -90,6 +90,16 @@ public class RRHHController : ControllerBase
         }
     }
 
+    [HttpGet("postulantes/{postulanteId:guid}/cv")]
+    public async Task<IActionResult> DescargarCvPostulante(Guid postulanteId)
+    {
+        var cv = await _rrhhUseCase.ObtenerCvPostulanteAsync(postulanteId);
+        if (cv == null || cv.Contenido.Length == 0)
+            return NotFound(new { mensaje = "El postulante aún no ha adjuntado su CV." });
+
+        return File(cv.Contenido, "application/octet-stream", cv.NombreArchivo);
+    }
+
     [HttpGet("reporte/exportar")]
     public async Task<ActionResult<List<ReporteFilaExcelDto>>> ExportarReporte()
     {

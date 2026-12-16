@@ -27,6 +27,7 @@ public class PostulanteController : ControllerBase
         if (!EsPostulanteActual(postulanteId)) return Forbid();
         var p = await _postulanteRepo.ObtenerPorIdAsync(postulanteId);
         if (p == null) return NotFound(new { mensaje = "Postulante no encontrado." });
+        var cv = await _postulanteRepo.ObtenerCvPorPostulanteIdAsync(postulanteId);
         bool completa = p.FechaNacimiento.HasValue
             && !string.IsNullOrWhiteSpace(p.FormacionAcademica)
             && !string.IsNullOrWhiteSpace(p.Especialidad)
@@ -37,8 +38,73 @@ public class PostulanteController : ControllerBase
             formacionAcademica = p.FormacionAcademica,
             especialidad = p.Especialidad,
             celular = p.Celular,
+            tieneCv = cv != null,
+            nombreArchivoCv = cv?.NombreArchivo,
+            modalidad = p.Modalidad,
             fichaCompleta = completa
         });
+    }
+
+    [HttpPost("mi-cv/{postulanteId:guid}")]
+    [RequestSizeLimit(6_000_000)]
+    public async Task<IActionResult> SubirMiCv(Guid postulanteId, IFormFile? archivo)
+    {
+        if (!EsPostulanteActual(postulanteId)) return Forbid();
+        if (archivo == null || archivo.Length == 0)
+            return BadRequest(new { mensaje = "Debes adjuntar tu CV en formato PDF o Word." });
+        if (archivo.Length > 5 * 1024 * 1024)
+            return BadRequest(new { mensaje = "El CV no debe superar los 5 MB." });
+
+        var ext = Path.GetExtension(archivo.FileName ?? string.Empty).ToLowerInvariant();
+        if (ext != ".pdf" && ext != ".doc" && ext != ".docx")
+            return BadRequest(new { mensaje = "Formato no permitido. Solo se aceptan archivos PDF (.pdf) o Word (.doc, .docx)." });
+
+        var p = await _postulanteRepo.ObtenerPorIdAsync(postulanteId);
+        if (p == null) return NotFound(new { mensaje = "Postulante no encontrado." });
+
+        using var ms = new MemoryStream();
+        await archivo.CopyToAsync(ms);
+        var bytes = ms.ToArray();
+
+        if (!EsFirmaCvValida(ext, bytes))
+            return BadRequest(new { mensaje = "El archivo no corresponde a un documento PDF o Word válido." });
+
+        var mime = ext switch
+        {
+            ".pdf" => "application/pdf",
+            ".docx" => "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+            _ => "application/msword"
+        };
+        var nombreFinal = $"CV_{p.Dni}_{p.Nombres}_{p.Apellidos}"
+            .Replace(" ", "_")
+            .Replace("/", "_")
+            .Replace("\\", "_");
+        if (nombreFinal.Length > 180) nombreFinal = nombreFinal[..180];
+        nombreFinal += ext;
+
+        await _postulanteRepo.GuardarCvAsync(new BackendRRHH.Domain.Entities.PostulanteCv
+        {
+            PostulanteId = p.Id,
+            NombreArchivo = nombreFinal,
+            TipoMime = mime,
+            TamanoBytes = bytes.Length,
+            Contenido = bytes,
+            FechaSubida = DateTime.UtcNow
+        });
+
+        return Ok(new { tieneCv = true, nombreArchivoCv = nombreFinal });
+    }
+
+    private static bool EsFirmaCvValida(string ext, byte[] bytes)
+    {
+        if (bytes.Length < 4) return false;
+        if (ext == ".pdf")
+            return bytes[0] == 0x25 && bytes[1] == 0x50 && bytes[2] == 0x44 && bytes[3] == 0x46; // %PDF
+        if (ext == ".docx")
+            return bytes[0] == 0x50 && bytes[1] == 0x4B && bytes[2] == 0x03 && bytes[3] == 0x04; // PK..
+        if (ext == ".doc")
+            return bytes[0] == 0xD0 && bytes[1] == 0xCF && bytes[2] == 0x11 && bytes[3] == 0xE0; // OLE2
+        return false;
     }
 
     [HttpPost("mi-ficha/{postulanteId:guid}")]
