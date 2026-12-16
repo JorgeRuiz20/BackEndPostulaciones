@@ -222,8 +222,8 @@ public class RRHHService : IRRHHUseCase
                 (!ValidacionEntrada.EsTextoSeguro(areaDestFinal, 2, 150) || !ValidacionEntrada.EsTextoSeguro(request.PuestoDestino, 2, 150)))
                 throw new DomainException("La nueva área y el nuevo puesto al que postula son obligatorios para Cambio de Puesto.");
             if (motivoCambio.Equals("Cambio de Área", StringComparison.OrdinalIgnoreCase) &&
-                !ValidacionEntrada.EsTextoSeguro(request.AreaDestino, 2, 150))
-                throw new DomainException("La nueva área destino es obligatoria para Cambio de Área.");
+                (!ValidacionEntrada.EsTextoSeguro(request.AreaDestino, 2, 150) || !ValidacionEntrada.EsTextoSeguro(request.PuestoDestino, 2, 150)))
+                throw new DomainException("La nueva área y el nuevo puesto al que postula son obligatorios para Cambio de Área.");
         }
         if (!string.IsNullOrWhiteSpace(request.AreaDestino) && !ValidacionEntrada.EsTextoSeguro(request.AreaDestino, 2, 150))
             throw new DomainException("El área destino no es válida.");
