@@ -226,6 +226,8 @@ public class AdminService : IAdminUseCase
             postulante.CambioPuesto.PuestoActual = postulante.Puesto;
             if (!string.IsNullOrWhiteSpace(request.CodigoTrabajador))
                 postulante.CambioPuesto.CodigoTrabajador = request.CodigoTrabajador.Trim().ToUpperInvariant();
+            if (!string.IsNullOrWhiteSpace(request.MotivoCambio))
+                postulante.CambioPuesto.Motivo = request.MotivoCambio.Trim();
             if (!string.IsNullOrWhiteSpace(request.AreaDestino))
                 postulante.CambioPuesto.AreaDestino = request.AreaDestino.Trim();
             if (!string.IsNullOrWhiteSpace(request.PuestoDestino))
@@ -254,6 +256,7 @@ public class AdminService : IAdminUseCase
             Encargado = postulante.Encargado ?? "Administrador RR. HH.",
             Modalidad = modalidad,
             CodigoTrabajador = postulante.CambioPuesto?.CodigoTrabajador,
+            MotivoCambio = postulante.CambioPuesto?.Motivo,
             AreaDestino = postulante.CambioPuesto?.AreaDestino,
             PuestoDestino = postulante.CambioPuesto?.PuestoDestino,
             TokenAcceso = postulante.TokenAcceso,

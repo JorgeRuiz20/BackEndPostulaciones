@@ -214,6 +214,7 @@ using (var scope = app.Services.CreateScope())
             CREATE TABLE IF NOT EXISTS `CambiosPuesto` (
                 `PostulanteId` {postulanteIdDef},
                 `CodigoTrabajador` VARCHAR(40) NOT NULL,
+                `Motivo` VARCHAR(100) NOT NULL DEFAULT 'Cambio de Puesto',
                 `AreaActual` VARCHAR(150) NULL,
                 `PuestoActual` VARCHAR(150) NOT NULL,
                 `AreaDestino` VARCHAR(150) NOT NULL,
@@ -223,6 +224,9 @@ using (var scope = app.Services.CreateScope())
                 KEY `IX_CambiosPuesto_CodigoTrabajador` (`CodigoTrabajador`),
                 CONSTRAINT `FK_CambiosPuesto_Postulantes_PostulanteId` FOREIGN KEY (`PostulanteId`) REFERENCES `Postulantes` (`Id`) ON DELETE CASCADE
             ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;");
+
+        if (!await ExisteColumnaAsync("CambiosPuesto", "Motivo"))
+            await EjecutarSqlAsync("ALTER TABLE `CambiosPuesto` ADD COLUMN `Motivo` VARCHAR(100) NOT NULL DEFAULT 'Cambio de Puesto'");
 
         if (await ExisteColumnaAsync("Postulantes", "CodigoTrabajador"))
         {

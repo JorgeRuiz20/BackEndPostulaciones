@@ -61,6 +61,7 @@ public class RRHHService : IRRHHUseCase
                 Celular = p.Celular, Encargado = p.Encargado ?? "Administrador RR. HH.",
                 Modalidad = string.IsNullOrWhiteSpace(p.Modalidad) ? "Postulante" : p.Modalidad,
                 CodigoTrabajador = p.CambioPuesto?.CodigoTrabajador,
+                MotivoCambio = p.CambioPuesto?.Motivo,
                 AreaDestino = p.CambioPuesto?.AreaDestino,
                 PuestoDestino = p.CambioPuesto?.PuestoDestino,
                 FechaInicioEvaluacion = evs.Where(e => e.FechaInicio.HasValue).Select(e => e.FechaInicio).OrderBy(f => f).FirstOrDefault(),
@@ -119,6 +120,7 @@ public class RRHHService : IRRHHUseCase
             FechaNacimiento = p.FechaNacimiento, FormacionAcademica = p.FormacionAcademica, Especialidad = p.Especialidad,
             Modalidad = string.IsNullOrWhiteSpace(p.Modalidad) ? "Postulante" : p.Modalidad,
             CodigoTrabajador = p.CambioPuesto?.CodigoTrabajador,
+            MotivoCambio = p.CambioPuesto?.Motivo,
             AreaDestino = p.CambioPuesto?.AreaDestino,
             PuestoDestino = p.CambioPuesto?.PuestoDestino,
             Id = p.Id,
@@ -201,11 +203,28 @@ public class RRHHService : IRRHHUseCase
         }
 
         if (modalidad == "CambioPuesto" && !ValidacionEntrada.EsTextoSeguro(request.CodigoTrabajador, 2, 40))
-            throw new DomainException("El código del trabajador es obligatorio (entre 2 y 40 caracteres válidos) para Cambio de Puesto.");
+            throw new DomainException("El código del trabajador es obligatorio (entre 2 y 40 caracteres válidos) para Trabajadores.");
         if (!string.IsNullOrWhiteSpace(request.CodigoTrabajador) && !ValidacionEntrada.EsTextoSeguro(request.CodigoTrabajador, 2, 40))
             throw new DomainException("El código del trabajador no es válido.");
-        if (modalidad == "CambioPuesto" && (!ValidacionEntrada.EsTextoSeguro(request.AreaDestino, 2, 150) || !ValidacionEntrada.EsTextoSeguro(request.PuestoDestino, 2, 150)))
-            throw new DomainException("La nueva área y el nuevo puesto al que postula son obligatorios para Cambio de Puesto.");
+
+        var motivoCambio = string.IsNullOrWhiteSpace(request.MotivoCambio)
+            ? "Cambio de Puesto"
+            : request.MotivoCambio.Trim();
+        if (modalidad == "CambioPuesto" && !ValidacionEntrada.EsTextoSeguro(motivoCambio, 2, 100))
+            throw new DomainException("El motivo del movimiento debe ser válido (entre 2 y 100 caracteres).");
+
+        var areaDestFinal = string.IsNullOrWhiteSpace(request.AreaDestino) ? request.AreaTrabajo?.Trim() : request.AreaDestino.Trim();
+        var puestoDestFinal = string.IsNullOrWhiteSpace(request.PuestoDestino) ? request.Puesto.Trim() : request.PuestoDestino.Trim();
+
+        if (modalidad == "CambioPuesto")
+        {
+            if (motivoCambio.Equals("Cambio de Puesto", StringComparison.OrdinalIgnoreCase) &&
+                (!ValidacionEntrada.EsTextoSeguro(areaDestFinal, 2, 150) || !ValidacionEntrada.EsTextoSeguro(request.PuestoDestino, 2, 150)))
+                throw new DomainException("La nueva área y el nuevo puesto al que postula son obligatorios para Cambio de Puesto.");
+            if (motivoCambio.Equals("Cambio de Área", StringComparison.OrdinalIgnoreCase) &&
+                !ValidacionEntrada.EsTextoSeguro(request.AreaDestino, 2, 150))
+                throw new DomainException("La nueva área destino es obligatoria para Cambio de Área.");
+        }
         if (!string.IsNullOrWhiteSpace(request.AreaDestino) && !ValidacionEntrada.EsTextoSeguro(request.AreaDestino, 2, 150))
             throw new DomainException("El área destino no es válida.");
         if (!string.IsNullOrWhiteSpace(request.PuestoDestino) && !ValidacionEntrada.EsTextoSeguro(request.PuestoDestino, 2, 150))
@@ -217,7 +236,7 @@ public class RRHHService : IRRHHUseCase
             TipoPostulante = request.TipoPostulante?.Trim(),
             AreaTrabajo = request.AreaTrabajo?.Trim(),
             FuenteReclutamiento = modalidad == "CambioPuesto"
-                ? (string.IsNullOrWhiteSpace(request.FuenteReclutamiento) ? "Cambio de Puesto" : request.FuenteReclutamiento.Trim())
+                ? motivoCambio
                 : request.FuenteReclutamiento?.Trim(),
             Modalidad = modalidad,
             FechaNacimiento = request.FechaNacimiento,
@@ -239,10 +258,11 @@ public class RRHHService : IRRHHUseCase
             {
                 PostulanteId = postulante.Id,
                 CodigoTrabajador = request.CodigoTrabajador!.Trim().ToUpperInvariant(),
+                Motivo = motivoCambio,
                 AreaActual = postulante.AreaTrabajo,
                 PuestoActual = postulante.Puesto,
-                AreaDestino = request.AreaDestino!.Trim(),
-                PuestoDestino = request.PuestoDestino!.Trim(),
+                AreaDestino = areaDestFinal ?? string.Empty,
+                PuestoDestino = puestoDestFinal,
                 FechaRegistro = postulante.FechaCreacion
             };
         }
@@ -300,6 +320,7 @@ public class RRHHService : IRRHHUseCase
             Encargado = postulante.Encargado,
             Modalidad = postulante.Modalidad,
             CodigoTrabajador = postulante.CambioPuesto?.CodigoTrabajador,
+            MotivoCambio = postulante.CambioPuesto?.Motivo,
             AreaDestino = postulante.CambioPuesto?.AreaDestino,
             PuestoDestino = postulante.CambioPuesto?.PuestoDestino,
             TokenAcceso = postulante.TokenAcceso,
@@ -409,6 +430,7 @@ public class RRHHService : IRRHHUseCase
                     PostulanteId = p.Id,
                     Modalidad = string.IsNullOrWhiteSpace(p.Modalidad) ? "Postulante" : p.Modalidad,
                     CodigoTrabajador = p.CambioPuesto?.CodigoTrabajador,
+                    MotivoCambio = p.CambioPuesto?.Motivo,
                     AreaTrabajo = p.AreaTrabajo,
                     AreaDestino = p.CambioPuesto?.AreaDestino,
                     PuestoDestino = p.CambioPuesto?.PuestoDestino,

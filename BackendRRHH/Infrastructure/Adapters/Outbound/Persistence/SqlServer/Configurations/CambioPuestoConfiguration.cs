@@ -16,6 +16,11 @@ public class CambioPuestoConfiguration : IEntityTypeConfiguration<CambioPuesto>
             .IsRequired()
             .HasMaxLength(40);
 
+        builder.Property(c => c.Motivo)
+            .IsRequired()
+            .HasMaxLength(100)
+            .HasDefaultValue("Cambio de Puesto");
+
         builder.Property(c => c.AreaActual)
             .HasMaxLength(150);
 

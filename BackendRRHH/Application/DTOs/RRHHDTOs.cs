@@ -15,6 +15,7 @@ public class PostulanteResumenDto
     public string? Encargado { get; set; }
     public string Modalidad { get; set; } = "Postulante";
     public string? CodigoTrabajador { get; set; }
+    public string? MotivoCambio { get; set; }
     public string? AreaDestino { get; set; }
     public string? PuestoDestino { get; set; }
     public DateTime? FechaInicioEvaluacion { get; set; }
@@ -52,6 +53,7 @@ public class CrearPostulanteRequest
     public string? Encargado { get; set; }
     public string? Modalidad { get; set; }
     public string? CodigoTrabajador { get; set; }
+    public string? MotivoCambio { get; set; }
     public string? AreaDestino { get; set; }
     public string? PuestoDestino { get; set; }
     public string Dni { get; set; } = string.Empty;
@@ -76,6 +78,7 @@ public class DetallePostulanteDto
     public string? Encargado { get; set; }
     public string Modalidad { get; set; } = "Postulante";
     public string? CodigoTrabajador { get; set; }
+    public string? MotivoCambio { get; set; }
     public string? AreaDestino { get; set; }
     public string? PuestoDestino { get; set; }
     public DateTime? FechaInicioEvaluacion { get; set; }
@@ -117,6 +120,7 @@ public class ReporteFilaExcelDto
     public Guid PostulanteId { get; set; }
     public string Modalidad { get; set; } = "Postulante";
     public string? CodigoTrabajador { get; set; }
+    public string? MotivoCambio { get; set; }
     public string? AreaTrabajo { get; set; }
     public string? AreaDestino { get; set; }
     public string? PuestoDestino { get; set; }
