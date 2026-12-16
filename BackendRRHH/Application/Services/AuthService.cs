@@ -87,7 +87,7 @@ public class AuthService : IAuthUseCase
 
     public async Task<AuthResponse> LoginRRHHAsync(LoginRRHHRequest request)
     {
-        var userNorm = request.Username?.Trim() ?? string.Empty;
+        var userNorm = (request.Username?.Trim() ?? string.Empty).ToUpperInvariant();
         var pass = request.Password ?? string.Empty;
 
         if (!string.IsNullOrEmpty(userNorm))

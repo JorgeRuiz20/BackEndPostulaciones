@@ -60,11 +60,12 @@ public class AdminService : IAdminUseCase
         var rolNormalizado = NormalizarRol(request.Rol);
         if (!EsSuperAdmin(rolSolicitante) && EsRolPrivilegiado(rolNormalizado))
             throw new DomainException("Solo el Super Administrador puede crear cuentas de Administrador o Super Administrador.");
-        if (string.Equals(request.Username.Trim(), "admin", StringComparison.OrdinalIgnoreCase))
-            throw new DomainException("El nombre de usuario 'admin' está reservado para el Super Administrador del sistema.");
-        var existente = await _usuariosRepo.ObtenerPorUsernameAsync(request.Username.Trim());
+        var usernameUpper = request.Username.Trim().ToUpperInvariant();
+        if (string.Equals(usernameUpper, "ADMIN", StringComparison.OrdinalIgnoreCase))
+            throw new DomainException("El nombre de usuario 'ADMIN' está reservado para el Super Administrador del sistema.");
+        var existente = await _usuariosRepo.ObtenerPorUsernameAsync(usernameUpper);
         if (existente != null)
-            throw new DomainException($"Ya existe un usuario con el nombre '{request.Username.Trim()}'.");
+            throw new DomainException($"Ya existe un usuario con el nombre '{usernameUpper}'.");
 
         var clave = string.IsNullOrWhiteSpace(request.Password) ? GenerarClaveSegura() : request.Password.Trim();
         if (clave.Length < 6)
@@ -72,9 +73,9 @@ public class AdminService : IAdminUseCase
 
         var usuario = new UsuarioRRHH
         {
-            Username = request.Username.Trim().ToLowerInvariant(),
+            Username = usernameUpper,
             Nombres = request.Nombres.Trim().ToUpperInvariant(),
-            Email = string.IsNullOrWhiteSpace(request.Email) ? null : request.Email.Trim().ToLowerInvariant(),
+            Email = string.IsNullOrWhiteSpace(request.Email) ? null : request.Email.Trim(),
             Rol = rolNormalizado,
             Activo = true
         };
