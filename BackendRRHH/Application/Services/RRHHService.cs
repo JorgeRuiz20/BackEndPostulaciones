@@ -378,7 +378,7 @@ public class RRHHService : IRRHHUseCase
 
     private async Task<bool> EnviarAccesoAsync(Postulante postulante, string claveTemporal)
     {
-        string enlace = $"https://jorgeruiz20.github.io/FrontEndPostulaciones/#/acceso/{postulante.TokenAcceso}";
+        string enlace = "https://jorgeruiz20.github.io/FrontEndPostulaciones/#/";
         bool enviado = await _emailService.EnviarAccesoPostulanteAsync(
             postulante.Email,
             postulante.NombreCompleto,

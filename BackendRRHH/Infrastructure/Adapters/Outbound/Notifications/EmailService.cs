@@ -19,7 +19,9 @@ public class EmailService : IEmailService
 
     public async Task<bool> EnviarAccesoPostulanteAsync(string emailDestino, string nombrePostulante, string dni, string password, string enlaceAcceso)
     {
-        string claveHtml = string.IsNullOrEmpty(password) ? "<p>Usa el enlace de acceso para ingresar.</p>" : $"<p><strong>Contraseña temporal:</strong> {WebUtility.HtmlEncode(password)}</p>";
+        string claveHtml = string.IsNullOrEmpty(password)
+            ? "<p style='margin: 5px 0;'><em>Ingresa con la contraseña temporal enviada previamente. Si no la recuerdas, solicita a Recursos Humanos restablecer tu acceso.</em></p>"
+            : $"<p style='margin: 5px 0;'><strong>Contraseña temporal:</strong> {WebUtility.HtmlEncode(password)}</p>";
         string cuerpoHtml = $@"
             <div style='font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto; border: 1px solid #e2e8f0; border-radius: 10px; overflow: hidden;'>
                 <div style='background-color: #262d3d; color: #ffffff; padding: 20px; text-align: center;'>
@@ -38,7 +40,7 @@ public class EmailService : IEmailService
                         </a>
                     </p>
                     <p style='font-size: 12px; color: #64748b;'>
-                        * Importante: Tu enlace y credenciales tienen una vigencia de 24 horas desde el envío y son de un solo uso. Al finalizar tus evaluaciones o cerrar sesión, tus credenciales quedarán bloqueadas por seguridad.
+                        * Importante: Ingresa al portal con tu DNI y contraseña temporal. Tus credenciales tienen una vigencia de 24 horas desde el envío. Al finalizar tus evaluaciones o cerrar sesión, quedarán bloqueadas por seguridad.
                     </p>
                 </div>
             </div>";

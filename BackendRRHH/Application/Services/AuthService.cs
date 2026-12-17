@@ -181,43 +181,13 @@ public class AuthService : IAuthUseCase
         return new AuthResponse { Exitoso = false, Mensaje = "Credenciales de acceso no válidas." };
     }
 
-    public async Task<AuthResponse> ValidarTokenAccesoAsync(string token)
+    public Task<AuthResponse> ValidarTokenAccesoAsync(string token)
     {
-        if (!ValidacionEntrada.EsTokenValido(token) || token.StartsWith("USADO-"))
+        return Task.FromResult(new AuthResponse
         {
-            return new AuthResponse { Exitoso = false, Mensaje = "Este enlace de invitación no es válido o ya fue utilizado. Inicia sesión con tu DNI y contraseña temporal." };
-        }
-
-        var postulante = await _postulanteRepo.ObtenerPorTokenAsync(token.Trim());
-        if (postulante == null || postulante.Password.StartsWith("BLOQUEADO-"))
-        {
-            return new AuthResponse { Exitoso = false, Mensaje = "Enlace de acceso no válido, ya utilizado, caducado o finalizado." };
-        }
-
-        if (postulante.FechaEnvioCorreo is DateTime fechaEnvio && DateTime.UtcNow > fechaEnvio.AddDays(1))
-        {
-            return new AuthResponse { Exitoso = false, Mensaje = "Tu enlace de acceso expiró (vigencia de 24 horas). Solicita a Recursos Humanos el restablecimiento de tu acceso." };
-        }
-
-        // Enlace de un solo clic: quemar TokenAcceso al iniciar, manteniendo Password vigente por 24h para /login
-        postulante.TokenAcceso = $"USADO-{Guid.NewGuid():N}";
-        await _postulanteRepo.ActualizarAsync(postulante);
-
-        await ReanudarAsync(postulante.Id);
-
-        var jwt = _jwtGenerator.GenerarTokenPostulante(postulante.Id, postulante.Dni, postulante.NombreCompleto, postulante.TokenAcceso);
-
-        return new AuthResponse
-        {
-            Exitoso = true,
-            Mensaje = "Token verificado con éxito.",
-            Token = jwt,
-            Rol = "Postulante",
-            PostulanteId = postulante.Id,
-            Dni = postulante.Dni,
-            NombreCompleto = postulante.NombreCompleto,
-            Puesto = postulante.Puesto
-        };
+            Exitoso = false,
+            Mensaje = "El ingreso directo por enlace está deshabilitado. Ingresa al portal e inicia sesión con tu DNI y contraseña temporal."
+        });
     }
 
     public async Task<AuthResponse?> GenerarRespuestaDesdeRefreshAsync(Guid userId, string userType)
