@@ -114,7 +114,11 @@ public class RRHHService : IRRHHUseCase
         var p = await _postulanteRepo.ObtenerPorIdAsync(postulanteId);
         if (p == null) return null;
 
-        var evs = await _evaluacionRepo.ObtenerPorPostulanteIdAsync(postulanteId);
+        var evs = (await _evaluacionRepo.ObtenerPorPostulanteIdAsync(postulanteId))
+            .OrderBy(e => OrdenPrueba(e.TipoPrueba))
+            .ThenBy(e => e.FechaAsignacion)
+            .ThenBy(e => e.Id)
+            .ToList();
         var (gruposDisc, itemsIc, itemsAnalogias, itemsComprension) = await ObtenerCriteriosCatalogoAsync();
         var cv = await _postulanteRepo.ObtenerCvPorPostulanteIdAsync(postulanteId);
 
@@ -521,6 +525,17 @@ public class RRHHService : IRRHHUseCase
 
         return (null, null, null, null, null);
     }
+
+    private static int OrdenPrueba(TipoPrueba tipo) => tipo switch
+    {
+        TipoPrueba.DISC => 0,
+        TipoPrueba.InstruccionesComplejas => 1,
+        TipoPrueba.Wartegg => 2,
+        TipoPrueba.DominosTIG => 3,
+        TipoPrueba.AnalogiasWAIS => 4,
+        TipoPrueba.ComprensionWAIS => 5,
+        _ => 6
+    };
 
     public Task<PostulanteCv?> ObtenerCvPostulanteAsync(Guid postulanteId)
     {
