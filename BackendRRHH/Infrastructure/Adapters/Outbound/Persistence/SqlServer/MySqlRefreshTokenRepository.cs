@@ -48,11 +48,14 @@ public class MySqlRefreshTokenRepository : IRefreshTokenRepository
         await _context.SaveChangesAsync();
     }
 
-    public async Task RevocarTodosPorUsuarioAsync(Guid userId, string userType, DateTime revocadoEn)
+    public async Task RevocarTodosPorUsuarioAsync(Guid userId, string userType, DateTime revocadoEn, string? hashExcluido = null)
     {
-        var activos = await _context.RefreshTokens
-            .Where(x => x.UserId == userId && x.UserType == userType && x.RevokedAt == null)
-            .ToListAsync();
+        var query = _context.RefreshTokens
+            .Where(x => x.UserId == userId && x.UserType == userType && x.RevokedAt == null);
+        if (!string.IsNullOrEmpty(hashExcluido))
+            query = query.Where(x => x.TokenHash != hashExcluido);
+
+        var activos = await query.ToListAsync();
         if (activos.Count == 0) return;
         foreach (var t in activos) t.RevokedAt = revocadoEn;
         await _context.SaveChangesAsync();

@@ -136,7 +136,7 @@ public class AuthController : ControllerBase
 
     [HttpPost("logout-all")]
     [Authorize]
-    public async Task<IActionResult> LogoutAll()
+    public async Task<IActionResult> LogoutAll([FromQuery] bool excluirActual = false)
     {
         if (!ValidarCsrfDoubleSubmit())
             return Forbid();
@@ -144,9 +144,26 @@ public class AuthController : ControllerBase
         var (userId, userType) = ObtenerIdentidadActual();
         if (userId == Guid.Empty) return Unauthorized();
 
-        await _refreshTokenService.RevocarTodosAsync(userId, userType);
-        LimpiarCookiesSesion();
-        return Ok(new { cerradoTodas = true, mensaje = "Todas las sesiones han sido cerradas." });
+        string? rawExcluido = null;
+        if (excluirActual)
+        {
+            var refreshCookieName = _config["AuthCookies:RefreshCookieName"] ?? "hialpesa_refresh";
+            Request.Cookies.TryGetValue(refreshCookieName, out rawExcluido);
+        }
+
+        await _refreshTokenService.RevocarTodosAsync(userId, userType, rawExcluido);
+        if (!excluirActual)
+        {
+            LimpiarCookiesSesion();
+        }
+        return Ok(new
+        {
+            cerradoTodas = true,
+            excluyoActual = excluirActual,
+            mensaje = excluirActual
+                ? "Todas las demás sesiones han sido cerradas."
+                : "Todas las sesiones han sido cerradas."
+        });
     }
 
     [HttpGet("sessions")]

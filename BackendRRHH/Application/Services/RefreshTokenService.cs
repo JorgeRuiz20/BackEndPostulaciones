@@ -94,8 +94,11 @@ public class RefreshTokenService : IRefreshTokenService
         return true;
     }
 
-    public Task RevocarTodosAsync(Guid userId, string userType) =>
-        _repo.RevocarTodosPorUsuarioAsync(userId, userType, DateTime.UtcNow);
+    public Task RevocarTodosAsync(Guid userId, string userType, string? rawTokenExcluido = null)
+    {
+        var hashExcluido = string.IsNullOrWhiteSpace(rawTokenExcluido) ? null : HashSha256(rawTokenExcluido.Trim());
+        return _repo.RevocarTodosPorUsuarioAsync(userId, userType, DateTime.UtcNow, hashExcluido);
+    }
 
     public Task<List<RefreshToken>> ObtenerSesionesActivasAsync(Guid userId, string userType) =>
         _repo.ObtenerActivosPorUsuarioAsync(userId, userType);
