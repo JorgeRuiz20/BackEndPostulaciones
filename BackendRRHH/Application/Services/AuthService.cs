@@ -62,9 +62,9 @@ public class AuthService : IAuthUseCase
             return new AuthResponse { Exitoso = false, Mensaje = "Credenciales de acceso no válidas." };
         }
 
-        if (!ProteccionClaves.EsProtegida(postulante.Password))
+        if (!ProteccionClaves.EsBCrypt(postulante.Password))
         {
-            postulante.Password = ProteccionClaves.Proteger(postulante, clave);
+            postulante.Password = ProteccionClaves.ProtegerBCrypt(clave);
             await _postulanteRepo.ActualizarAsync(postulante);
         }
 
@@ -95,10 +95,13 @@ public class AuthService : IAuthUseCase
             var usuarioBd = await _usuariosRrhh.ObtenerPorUsernameAsync(userNorm);
             if (usuarioBd != null && usuarioBd.Activo)
             {
-                var hasher = new PasswordHasher<UsuarioRRHH>();
-                var verif = hasher.VerifyHashedPassword(usuarioBd, usuarioBd.Password, pass);
-                if (verif != PasswordVerificationResult.Failed)
+                if (ProteccionClaves.VerificarUsuario(usuarioBd, pass))
                 {
+                    if (!ProteccionClaves.EsBCrypt(usuarioBd.Password))
+                    {
+                        usuarioBd.Password = ProteccionClaves.ProtegerBCrypt(pass);
+                        await _usuariosRrhh.ActualizarAsync(usuarioBd);
+                    }
                     var jwtBd = _jwtGenerator.GenerarTokenRRHH(usuarioBd.Id, usuarioBd.Username, usuarioBd.Nombres, usuarioBd.Rol);
                     return new AuthResponse
                     {
