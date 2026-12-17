@@ -137,8 +137,8 @@ public class RRHHService : IRRHHUseCase
             Email = p.Email,
             Puesto = p.Puesto,
             ProcesoId = p.ProcesoId,
-            AccesoBloqueado = p.TokenAcceso.StartsWith("USADO-", StringComparison.Ordinal)
-                || p.Password.StartsWith("BLOQUEADO-", StringComparison.Ordinal),
+            AccesoBloqueado = p.Password.StartsWith("BLOQUEADO-", StringComparison.Ordinal)
+                || (p.FechaEnvioCorreo is DateTime fEnv && DateTime.UtcNow > fEnv.AddDays(1)),
             FechaEnvioCorreo = p.FechaEnvioCorreo,
             TieneCv = cv != null,
             NombreArchivoCv = cv?.NombreArchivo,

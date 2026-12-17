@@ -185,19 +185,23 @@ public class AuthService : IAuthUseCase
     {
         if (!ValidacionEntrada.EsTokenValido(token) || token.StartsWith("USADO-"))
         {
-            return new AuthResponse { Exitoso = false, Mensaje = "Enlace de acceso no válido o ya utilizado." };
+            return new AuthResponse { Exitoso = false, Mensaje = "Este enlace de invitación no es válido o ya fue utilizado. Inicia sesión con tu DNI y contraseña temporal." };
         }
 
         var postulante = await _postulanteRepo.ObtenerPorTokenAsync(token.Trim());
         if (postulante == null || postulante.Password.StartsWith("BLOQUEADO-"))
         {
-            return new AuthResponse { Exitoso = false, Mensaje = "Enlace de acceso no válido, caducado o ya finalizado." };
+            return new AuthResponse { Exitoso = false, Mensaje = "Enlace de acceso no válido, ya utilizado, caducado o finalizado." };
         }
 
         if (postulante.FechaEnvioCorreo is DateTime fechaEnvio && DateTime.UtcNow > fechaEnvio.AddDays(1))
         {
             return new AuthResponse { Exitoso = false, Mensaje = "Tu enlace de acceso expiró (vigencia de 24 horas). Solicita a Recursos Humanos el restablecimiento de tu acceso." };
         }
+
+        // Enlace de un solo clic: quemar TokenAcceso al iniciar, manteniendo Password vigente por 24h para /login
+        postulante.TokenAcceso = $"USADO-{Guid.NewGuid():N}";
+        await _postulanteRepo.ActualizarAsync(postulante);
 
         await ReanudarAsync(postulante.Id);
 
