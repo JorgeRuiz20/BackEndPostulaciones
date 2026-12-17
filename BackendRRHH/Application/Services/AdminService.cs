@@ -257,7 +257,6 @@ public class AdminService : IAdminUseCase
             MotivoCambio = postulante.CambioPuesto?.Motivo,
             AreaDestino = postulante.CambioPuesto?.AreaDestino,
             PuestoDestino = postulante.CambioPuesto?.PuestoDestino,
-            TokenAcceso = postulante.TokenAcceso,
             FechaEnvioCorreo = postulante.FechaEnvioCorreo,
             EstadoEnvioCorreo = postulante.EstadoEnvioCorreo,
             FechaCreacion = postulante.FechaCreacion

@@ -25,7 +25,6 @@ public class PostulanteResumenDto
     public string Email { get; set; } = string.Empty;
     public string Puesto { get; set; } = string.Empty;
     public string ProcesoId { get; set; } = string.Empty;
-    public string TokenAcceso { get; set; } = string.Empty;
     public string EstadoGeneral { get; set; } = "No iniciado"; // No iniciado, En proceso, Completado
     public int PruebasPendientes { get; set; }
     public int PruebasEnCurso { get; set; }
@@ -91,7 +90,7 @@ public class DetallePostulanteDto
     public string Email { get; set; } = string.Empty;
     public string Puesto { get; set; } = string.Empty;
     public string ProcesoId { get; set; } = string.Empty;
-    public string TokenAcceso { get; set; } = string.Empty;
+    public bool AccesoBloqueado { get; set; }
     public DateTime? FechaEnvioCorreo { get; set; }
     public bool TieneCv { get; set; }
     public string? NombreArchivoCv { get; set; }
