@@ -133,6 +133,7 @@ builder.Services.AddDbContext<EvaluacionesDbContext>(options =>
 builder.Services.AddScoped<IPostulanteRepository, SqlServerPostulanteRepository>();
 builder.Services.AddScoped<IEvaluacionRepository, SqlServerEvaluacionRepository>();
 builder.Services.AddScoped<IUsuarioRRHHRepository, SqlServerUsuarioRRHHRepository>();
+builder.Services.AddScoped<IRefreshTokenRepository, MySqlRefreshTokenRepository>();
 builder.Services.AddScoped<ICatalogoAreasPuestosRepository, MySqlCatalogoAreasPuestosRepository>();
 builder.Services.AddSingleton<ICatalogoPruebasRepository, InMemoryCatalogoPruebasRepository>();
 builder.Services.AddHttpClient<EmailService>();
@@ -141,6 +142,7 @@ builder.Services.AddSingleton<IJwtTokenGenerator, JwtTokenGenerator>();
 
 // Puertos y Adaptadores de Entrada (Casos de Uso / Servicios de Aplicación)
 builder.Services.AddScoped<IAuthUseCase, AuthService>();
+builder.Services.AddScoped<IRefreshTokenService, RefreshTokenService>();
 builder.Services.AddScoped<IEvaluacionesPostulanteUseCase, EvaluacionesService>();
 builder.Services.AddScoped<IRRHHUseCase, RRHHService>();
 builder.Services.AddScoped<IAdminUseCase, AdminService>();

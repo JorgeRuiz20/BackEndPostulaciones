@@ -109,6 +109,7 @@ public class AuthService : IAuthUseCase
                         Mensaje = $"Acceso exitoso al panel de {usuarioBd.Rol}.",
                         Token = jwtBd,
                         Rol = usuarioBd.Rol,
+                        UsuarioId = usuarioBd.Id,
                         NombreCompleto = usuarioBd.Nombres,
                         Puesto = usuarioBd.Rol == "SuperAdmin"
                             ? "Super Administrador"
@@ -133,6 +134,7 @@ public class AuthService : IAuthUseCase
                 Mensaje = "Acceso exitoso al panel de Super Administrador.",
                 Token = jwt,
                 Rol = rol,
+                UsuarioId = id,
                 NombreCompleto = nombre,
                 Puesto = "Super Administrador"
             };
@@ -211,6 +213,66 @@ public class AuthService : IAuthUseCase
             Dni = postulante.Dni,
             NombreCompleto = postulante.NombreCompleto,
             Puesto = postulante.Puesto
+        };
+    }
+
+    public async Task<AuthResponse?> GenerarRespuestaDesdeRefreshAsync(Guid userId, string userType)
+    {
+        if (string.Equals(userType, "Postulante", StringComparison.Ordinal))
+        {
+            var postulante = await _postulanteRepo.ObtenerPorIdAsync(userId);
+            if (postulante == null || postulante.Password.StartsWith("BLOQUEADO-", StringComparison.Ordinal))
+                return null;
+            if (postulante.FechaEnvioCorreo is DateTime fechaEnvio && DateTime.UtcNow > fechaEnvio.AddDays(1))
+                return null;
+
+            var jwt = _jwtGenerator.GenerarTokenPostulante(postulante.Id, postulante.Dni, postulante.NombreCompleto, postulante.TokenAcceso);
+            return new AuthResponse
+            {
+                Exitoso = true,
+                Mensaje = "Sesión renovada.",
+                Token = jwt,
+                Rol = "Postulante",
+                PostulanteId = postulante.Id,
+                Dni = postulante.Dni,
+                NombreCompleto = postulante.NombreCompleto,
+                Puesto = postulante.Puesto
+            };
+        }
+
+        if (userId == Guid.Parse("88888888-8888-8888-8888-888888888888"))
+        {
+            var jwtAdmin = _jwtGenerator.GenerarTokenRRHH(userId, "admin", "Super Administrador Hialpesa", "SuperAdmin");
+            return new AuthResponse
+            {
+                Exitoso = true,
+                Mensaje = "Sesión renovada.",
+                Token = jwtAdmin,
+                Rol = "SuperAdmin",
+                UsuarioId = userId,
+                NombreCompleto = "Super Administrador Hialpesa",
+                Puesto = "Super Administrador"
+            };
+        }
+
+        var usuarioBd = await _usuariosRrhh.ObtenerPorIdAsync(userId);
+        if (usuarioBd == null || !usuarioBd.Activo)
+            return null;
+
+        var jwtBd = _jwtGenerator.GenerarTokenRRHH(usuarioBd.Id, usuarioBd.Username, usuarioBd.Nombres, usuarioBd.Rol);
+        return new AuthResponse
+        {
+            Exitoso = true,
+            Mensaje = "Sesión renovada.",
+            Token = jwtBd,
+            Rol = usuarioBd.Rol,
+            UsuarioId = usuarioBd.Id,
+            NombreCompleto = usuarioBd.Nombres,
+            Puesto = usuarioBd.Rol == "SuperAdmin"
+                ? "Super Administrador"
+                : usuarioBd.Rol == "Administrador"
+                    ? "Administrador del Portal"
+                    : "Gestión del Talento Humano"
         };
     }
 

@@ -25,7 +25,19 @@ public class AuthResponse
     public string Token { get; set; } = string.Empty;
     public string Rol { get; set; } = string.Empty;
     public Guid? PostulanteId { get; set; }
+    [System.Text.Json.Serialization.JsonIgnore]
+    public Guid? UsuarioId { get; set; }
     public string Dni { get; set; } = string.Empty;
     public string NombreCompleto { get; set; } = string.Empty;
     public string Puesto { get; set; } = string.Empty;
+}
+
+public class SesionActivaDto
+{
+    public Guid Id { get; set; }
+    public DateTime CreatedAt { get; set; }
+    public DateTime ExpiresAt { get; set; }
+    public string? CreatedByIp { get; set; }
+    public string? UserAgent { get; set; }
+    public bool EsActual { get; set; }
 }
