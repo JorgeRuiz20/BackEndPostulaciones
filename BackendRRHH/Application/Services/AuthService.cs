@@ -62,9 +62,9 @@ public class AuthService : IAuthUseCase
             return new AuthResponse { Exitoso = false, Mensaje = "Credenciales de acceso no válidas." };
         }
 
-        if (!ProteccionClaves.EsProtegida(postulante.Password))
+        if (!ProteccionClaves.EsBCrypt(postulante.Password))
         {
-            postulante.Password = ProteccionClaves.Proteger(postulante, clave);
+            postulante.Password = ProteccionClaves.ProtegerBCrypt(clave);
             await _postulanteRepo.ActualizarAsync(postulante);
         }
 
@@ -95,10 +95,13 @@ public class AuthService : IAuthUseCase
             var usuarioBd = await _usuariosRrhh.ObtenerPorUsernameAsync(userNorm);
             if (usuarioBd != null && usuarioBd.Activo)
             {
-                var hasher = new PasswordHasher<UsuarioRRHH>();
-                var verif = hasher.VerifyHashedPassword(usuarioBd, usuarioBd.Password, pass);
-                if (verif != PasswordVerificationResult.Failed)
+                if (ProteccionClaves.VerificarUsuario(usuarioBd, pass))
                 {
+                    if (!ProteccionClaves.EsBCrypt(usuarioBd.Password))
+                    {
+                        usuarioBd.Password = ProteccionClaves.ProtegerBCrypt(pass);
+                        await _usuariosRrhh.ActualizarAsync(usuarioBd);
+                    }
                     var jwtBd = _jwtGenerator.GenerarTokenRRHH(usuarioBd.Id, usuarioBd.Username, usuarioBd.Nombres, usuarioBd.Rol);
                     return new AuthResponse
                     {
@@ -106,6 +109,7 @@ public class AuthService : IAuthUseCase
                         Mensaje = $"Acceso exitoso al panel de {usuarioBd.Rol}.",
                         Token = jwtBd,
                         Rol = usuarioBd.Rol,
+                        UsuarioId = usuarioBd.Id,
                         NombreCompleto = usuarioBd.Nombres,
                         Puesto = usuarioBd.Rol == "SuperAdmin"
                             ? "Super Administrador"
@@ -130,6 +134,7 @@ public class AuthService : IAuthUseCase
                 Mensaje = "Acceso exitoso al panel de Super Administrador.",
                 Token = jwt,
                 Rol = rol,
+                UsuarioId = id,
                 NombreCompleto = nombre,
                 Puesto = "Super Administrador"
             };
@@ -180,19 +185,23 @@ public class AuthService : IAuthUseCase
     {
         if (!ValidacionEntrada.EsTokenValido(token) || token.StartsWith("USADO-"))
         {
-            return new AuthResponse { Exitoso = false, Mensaje = "Enlace de acceso no válido o ya utilizado." };
+            return new AuthResponse { Exitoso = false, Mensaje = "Este enlace de invitación no es válido o ya fue utilizado. Inicia sesión con tu DNI y contraseña temporal." };
         }
 
         var postulante = await _postulanteRepo.ObtenerPorTokenAsync(token.Trim());
         if (postulante == null || postulante.Password.StartsWith("BLOQUEADO-"))
         {
-            return new AuthResponse { Exitoso = false, Mensaje = "Enlace de acceso no válido, caducado o ya finalizado." };
+            return new AuthResponse { Exitoso = false, Mensaje = "Enlace de acceso no válido, ya utilizado, caducado o finalizado." };
         }
 
         if (postulante.FechaEnvioCorreo is DateTime fechaEnvio && DateTime.UtcNow > fechaEnvio.AddDays(1))
         {
             return new AuthResponse { Exitoso = false, Mensaje = "Tu enlace de acceso expiró (vigencia de 24 horas). Solicita a Recursos Humanos el restablecimiento de tu acceso." };
         }
+
+        // Enlace de un solo clic: quemar TokenAcceso al iniciar, manteniendo Password vigente por 24h para /login
+        postulante.TokenAcceso = $"USADO-{Guid.NewGuid():N}";
+        await _postulanteRepo.ActualizarAsync(postulante);
 
         await ReanudarAsync(postulante.Id);
 
@@ -208,6 +217,66 @@ public class AuthService : IAuthUseCase
             Dni = postulante.Dni,
             NombreCompleto = postulante.NombreCompleto,
             Puesto = postulante.Puesto
+        };
+    }
+
+    public async Task<AuthResponse?> GenerarRespuestaDesdeRefreshAsync(Guid userId, string userType)
+    {
+        if (string.Equals(userType, "Postulante", StringComparison.Ordinal))
+        {
+            var postulante = await _postulanteRepo.ObtenerPorIdAsync(userId);
+            if (postulante == null || postulante.Password.StartsWith("BLOQUEADO-", StringComparison.Ordinal))
+                return null;
+            if (postulante.FechaEnvioCorreo is DateTime fechaEnvio && DateTime.UtcNow > fechaEnvio.AddDays(1))
+                return null;
+
+            var jwt = _jwtGenerator.GenerarTokenPostulante(postulante.Id, postulante.Dni, postulante.NombreCompleto, postulante.TokenAcceso);
+            return new AuthResponse
+            {
+                Exitoso = true,
+                Mensaje = "Sesión renovada.",
+                Token = jwt,
+                Rol = "Postulante",
+                PostulanteId = postulante.Id,
+                Dni = postulante.Dni,
+                NombreCompleto = postulante.NombreCompleto,
+                Puesto = postulante.Puesto
+            };
+        }
+
+        if (userId == Guid.Parse("88888888-8888-8888-8888-888888888888"))
+        {
+            var jwtAdmin = _jwtGenerator.GenerarTokenRRHH(userId, "admin", "Super Administrador Hialpesa", "SuperAdmin");
+            return new AuthResponse
+            {
+                Exitoso = true,
+                Mensaje = "Sesión renovada.",
+                Token = jwtAdmin,
+                Rol = "SuperAdmin",
+                UsuarioId = userId,
+                NombreCompleto = "Super Administrador Hialpesa",
+                Puesto = "Super Administrador"
+            };
+        }
+
+        var usuarioBd = await _usuariosRrhh.ObtenerPorIdAsync(userId);
+        if (usuarioBd == null || !usuarioBd.Activo)
+            return null;
+
+        var jwtBd = _jwtGenerator.GenerarTokenRRHH(usuarioBd.Id, usuarioBd.Username, usuarioBd.Nombres, usuarioBd.Rol);
+        return new AuthResponse
+        {
+            Exitoso = true,
+            Mensaje = "Sesión renovada.",
+            Token = jwtBd,
+            Rol = usuarioBd.Rol,
+            UsuarioId = usuarioBd.Id,
+            NombreCompleto = usuarioBd.Nombres,
+            Puesto = usuarioBd.Rol == "SuperAdmin"
+                ? "Super Administrador"
+                : usuarioBd.Rol == "Administrador"
+                    ? "Administrador del Portal"
+                    : "Gestión del Talento Humano"
         };
     }
 

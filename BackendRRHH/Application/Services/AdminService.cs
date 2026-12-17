@@ -79,8 +79,7 @@ public class AdminService : IAdminUseCase
             Rol = rolNormalizado,
             Activo = true
         };
-        var hasher = new PasswordHasher<UsuarioRRHH>();
-        usuario.Password = hasher.HashPassword(usuario, clave);
+        usuario.Password = ProteccionClaves.ProtegerBCrypt(clave);
 
         await _usuariosRepo.CrearAsync(usuario);
 
@@ -128,8 +127,7 @@ public class AdminService : IAdminUseCase
         {
             if (request.Password.Trim().Length < 6)
                 throw new DomainException("La contraseña debe tener al menos 6 caracteres.");
-            var hasher = new PasswordHasher<UsuarioRRHH>();
-            usuario.Password = hasher.HashPassword(usuario, request.Password.Trim());
+            usuario.Password = ProteccionClaves.ProtegerBCrypt(request.Password.Trim());
         }
 
         await _usuariosRepo.ActualizarAsync(usuario);
@@ -159,8 +157,7 @@ public class AdminService : IAdminUseCase
             throw new DomainException("Solo el Super Administrador puede restablecer credenciales de un Administrador.");
 
         var nuevaClave = GenerarClaveSegura();
-        var hasher = new PasswordHasher<UsuarioRRHH>();
-        usuario.Password = hasher.HashPassword(usuario, nuevaClave);
+        usuario.Password = ProteccionClaves.ProtegerBCrypt(nuevaClave);
         await _usuariosRepo.ActualizarAsync(usuario);
 
         bool correoEnviado = false;
@@ -260,7 +257,6 @@ public class AdminService : IAdminUseCase
             MotivoCambio = postulante.CambioPuesto?.Motivo,
             AreaDestino = postulante.CambioPuesto?.AreaDestino,
             PuestoDestino = postulante.CambioPuesto?.PuestoDestino,
-            TokenAcceso = postulante.TokenAcceso,
             FechaEnvioCorreo = postulante.FechaEnvioCorreo,
             EstadoEnvioCorreo = postulante.EstadoEnvioCorreo,
             FechaCreacion = postulante.FechaCreacion

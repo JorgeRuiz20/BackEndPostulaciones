@@ -15,6 +15,7 @@ public class EvaluacionesDbContext : DbContext
     public DbSet<CambioPuesto> CambiosPuesto => Set<CambioPuesto>();
     public DbSet<EvaluacionAsignada> EvaluacionesAsignadas => Set<EvaluacionAsignada>();
     public DbSet<UsuarioRRHH> UsuariosRRHH => Set<UsuarioRRHH>();
+    public DbSet<RefreshToken> RefreshTokens => Set<RefreshToken>();
     public DbSet<AreaTrabajoCatalogo> AreasTrabajo => Set<AreaTrabajoCatalogo>();
     public DbSet<PuestoTrabajoCatalogo> PuestosTrabajo => Set<PuestoTrabajoCatalogo>();
     public DbSet<AreaPuestoCatalogo> AreasPuestosTrabajo => Set<AreaPuestoCatalogo>();

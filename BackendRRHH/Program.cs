@@ -27,15 +27,21 @@ builder.Services.AddControllers()
 
 builder.Services.AddOpenApi();
 
-// Configuración CORS para Angular frontend
+// Configuración CORS explícita desde appsettings/variables de entorno (nunca wildcard con AllowCredentials)
+var allowedOrigins = builder.Configuration.GetSection("Cors:AllowedOrigins").Get<string[]>();
+if (allowedOrigins == null || allowedOrigins.Length == 0)
+{
+    allowedOrigins = new[] { "http://localhost:4200", "https://localhost:4200", "https://jorgeruiz20.github.io" };
+}
 builder.Services.AddCors(options =>
 {
     options.AddPolicy("PermitirFrontend", policy =>
     {
-        policy.WithOrigins("http://localhost:4200", "https://localhost:4200", "https://jorgeruiz20.github.io")
+        policy.WithOrigins(allowedOrigins)
               .AllowAnyHeader()
               .AllowAnyMethod()
-              .AllowCredentials();
+              .AllowCredentials()
+              .WithExposedHeaders("Content-Disposition");
     });
 });
 
@@ -133,6 +139,7 @@ builder.Services.AddDbContext<EvaluacionesDbContext>(options =>
 builder.Services.AddScoped<IPostulanteRepository, SqlServerPostulanteRepository>();
 builder.Services.AddScoped<IEvaluacionRepository, SqlServerEvaluacionRepository>();
 builder.Services.AddScoped<IUsuarioRRHHRepository, SqlServerUsuarioRRHHRepository>();
+builder.Services.AddScoped<IRefreshTokenRepository, MySqlRefreshTokenRepository>();
 builder.Services.AddScoped<ICatalogoAreasPuestosRepository, MySqlCatalogoAreasPuestosRepository>();
 builder.Services.AddSingleton<ICatalogoPruebasRepository, InMemoryCatalogoPruebasRepository>();
 builder.Services.AddHttpClient<EmailService>();
@@ -141,6 +148,7 @@ builder.Services.AddSingleton<IJwtTokenGenerator, JwtTokenGenerator>();
 
 // Puertos y Adaptadores de Entrada (Casos de Uso / Servicios de Aplicación)
 builder.Services.AddScoped<IAuthUseCase, AuthService>();
+builder.Services.AddScoped<IRefreshTokenService, RefreshTokenService>();
 builder.Services.AddScoped<IEvaluacionesPostulanteUseCase, EvaluacionesService>();
 builder.Services.AddScoped<IRRHHUseCase, RRHHService>();
 builder.Services.AddScoped<IAdminUseCase, AdminService>();
@@ -191,6 +199,24 @@ using (var scope = app.Services.CreateScope())
 
         if (!await ExisteColumnaAsync("Postulantes", "DniModalidadActivo"))
             await EjecutarSqlAsync("ALTER TABLE `Postulantes` ADD COLUMN `DniModalidadActivo` VARCHAR(60) GENERATED ALWAYS AS (CASE WHEN `Activo` = 1 THEN CONCAT(`Modalidad`, ':', `Dni`) ELSE NULL END) STORED");
+
+        await EjecutarSqlAsync(@"
+            CREATE TABLE IF NOT EXISTS `refreshtokens` (
+              `Id` CHAR(36) NOT NULL PRIMARY KEY,
+              `UserId` CHAR(36) NOT NULL,
+              `UserType` VARCHAR(20) NOT NULL,
+              `TokenHash` VARCHAR(64) NOT NULL,
+              `FamilyId` CHAR(36) NOT NULL,
+              `CreatedAt` DATETIME(6) NOT NULL,
+              `ExpiresAt` DATETIME(6) NOT NULL,
+              `RevokedAt` DATETIME(6) NULL,
+              `ReplacedByTokenId` CHAR(36) NULL,
+              `CreatedByIp` VARCHAR(64) NULL,
+              `UserAgent` VARCHAR(512) NULL,
+              UNIQUE INDEX `ix_refreshtokens_tokenhash` (`TokenHash`),
+              INDEX `ix_refreshtokens_user` (`UserId`, `UserType`),
+              INDEX `ix_refreshtokens_family` (`FamilyId`)
+            ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;");
         if (!await ExisteIndiceAsync("Postulantes", "IX_Postulantes_DniModalidadActivo"))
             await EjecutarSqlAsync("CREATE UNIQUE INDEX `IX_Postulantes_DniModalidadActivo` ON `Postulantes` (`DniModalidadActivo`)");
 
