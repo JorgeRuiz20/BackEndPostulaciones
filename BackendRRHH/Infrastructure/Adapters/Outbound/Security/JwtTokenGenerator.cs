@@ -54,13 +54,15 @@ public class JwtTokenGenerator : IJwtTokenGenerator
         var key = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(keyString));
         var creds = new SigningCredentials(key, SecurityAlgorithms.HmacSha256);
 
-        var expireHours = int.TryParse(_config["Jwt:ExpireHours"], out var h) ? h : 4;
+        var expires = int.TryParse(_config["Jwt:ExpireMinutes"], out var mins) && mins > 0
+            ? DateTime.UtcNow.AddMinutes(mins)
+            : DateTime.UtcNow.AddHours(int.TryParse(_config["Jwt:ExpireHours"], out var h) ? h : 4);
 
         var token = new JwtSecurityToken(
             issuer: _config["Jwt:Issuer"],
             audience: _config["Jwt:Audience"],
             claims: claims,
-            expires: DateTime.UtcNow.AddHours(expireHours),
+            expires: expires,
             signingCredentials: creds
         );
 
