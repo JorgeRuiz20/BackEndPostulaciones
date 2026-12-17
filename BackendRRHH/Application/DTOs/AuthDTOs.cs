@@ -30,6 +30,7 @@ public class AuthResponse
     public string Dni { get; set; } = string.Empty;
     public string NombreCompleto { get; set; } = string.Empty;
     public string Puesto { get; set; } = string.Empty;
+    public string? CsrfToken { get; set; }
 }
 
 public class SesionActivaDto

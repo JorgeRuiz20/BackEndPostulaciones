@@ -114,7 +114,8 @@ public class AuthController : ControllerBase
             return Unauthorized(new { motivo = "USUARIO_INACTIVO", mensaje = "La cuenta o acceso ya no se encuentra activo." });
         }
 
-        EstablecerCookies(rotacion.NuevoRawToken, dias);
+        var csrf = EstablecerCookies(rotacion.NuevoRawToken, dias);
+        respuesta.CsrfToken = csrf;
         return Ok(respuesta);
     }
 
@@ -245,7 +246,7 @@ public class AuthController : ControllerBase
         var ip = HttpContext.Connection.RemoteIpAddress?.ToString();
         var userAgent = Request.Headers.UserAgent.ToString();
         var emision = await _refreshTokenService.EmitirAsync(userId.Value, userType, ip, userAgent, dias);
-        EstablecerCookies(emision.RawToken, dias);
+        response.CsrfToken = EstablecerCookies(emision.RawToken, dias);
     }
 
     /*
@@ -258,7 +259,7 @@ public class AuthController : ControllerBase
      * (ej. app.hialpesa.com / api.hialpesa.com), basta configurar en appsettings:
      *   AuthCookies:SameSite = "Lax" y AuthCookies:Domain = ".hialpesa.com".
      */
-    private void EstablecerCookies(string rawRefreshToken, int dias)
+    private string EstablecerCookies(string rawRefreshToken, int dias)
     {
         var refreshCookieName = _config["AuthCookies:RefreshCookieName"] ?? "hialpesa_refresh";
         var csrfCookieName = _config["AuthCookies:CsrfCookieName"] ?? "XSRF-TOKEN";
@@ -269,6 +270,7 @@ public class AuthController : ControllerBase
         var csrfToken = Convert.ToBase64String(RandomNumberGenerator.GetBytes(32))
             .Replace("+", "-").Replace("/", "_").TrimEnd('=');
         Response.Cookies.Append(csrfCookieName, csrfToken, ConstruirCookieOptions(httpOnly: false, path: "/", expira));
+        return csrfToken;
     }
 
     private void LimpiarCookiesSesion()
@@ -307,15 +309,32 @@ public class AuthController : ControllerBase
         var csrfCookieName = _config["AuthCookies:CsrfCookieName"] ?? "XSRF-TOKEN";
         var csrfHeaderName = _config["AuthCookies:CsrfHeaderName"] ?? "X-XSRF-TOKEN";
 
-        if (!Request.Cookies.TryGetValue(csrfCookieName, out var cookieVal) || string.IsNullOrWhiteSpace(cookieVal))
-            return false;
+        if (Request.Cookies.TryGetValue(csrfCookieName, out var cookieVal) &&
+            !string.IsNullOrWhiteSpace(cookieVal) &&
+            Request.Headers.TryGetValue(csrfHeaderName, out var headerVal) &&
+            !string.IsNullOrWhiteSpace(headerVal))
+        {
+            return CryptographicOperations.FixedTimeEquals(
+                System.Text.Encoding.UTF8.GetBytes(cookieVal),
+                System.Text.Encoding.UTF8.GetBytes(headerVal.ToString()));
+        }
 
-        if (!Request.Headers.TryGetValue(csrfHeaderName, out var headerVal) || string.IsNullOrWhiteSpace(headerVal))
-            return false;
+        // En despliegue cross-domain (ej. github.io -> ngrok) tras F5, document.cookie del frontend
+        // no puede leer XSRF-TOKEN de otro dominio. Permitir /refresh solo si el Origin está en la
+        // lista blanca de CORS y trae un header custom CORS-preflighted (X-Requested-With).
+        var isRefresh = Request.Path.StartsWithSegments("/api/auth/refresh", StringComparison.OrdinalIgnoreCase);
+        if (isRefresh && Request.Headers.TryGetValue("X-Requested-With", out var xrw) && xrw == "XMLHttpRequest")
+        {
+            var origin = Request.Headers.Origin.ToString();
+            var allowed = _config.GetSection("Cors:AllowedOrigins").Get<string[]>() ?? Array.Empty<string>();
+            if (!string.IsNullOrWhiteSpace(origin) &&
+                allowed.Contains(origin, StringComparer.OrdinalIgnoreCase))
+            {
+                return true;
+            }
+        }
 
-        return CryptographicOperations.FixedTimeEquals(
-            System.Text.Encoding.UTF8.GetBytes(cookieVal),
-            System.Text.Encoding.UTF8.GetBytes(headerVal.ToString()));
+        return false;
     }
 }
 
