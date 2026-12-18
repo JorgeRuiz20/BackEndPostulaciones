@@ -216,6 +216,8 @@ public class AdminService : IAdminUseCase
         postulante.AreaTrabajo = string.IsNullOrWhiteSpace(request.AreaTrabajo) ? null : request.AreaTrabajo.Trim().ToUpperInvariant();
         postulante.TipoPostulante = string.IsNullOrWhiteSpace(request.TipoPostulante) ? postulante.TipoPostulante : request.TipoPostulante.Trim();
         postulante.FuenteReclutamiento = string.IsNullOrWhiteSpace(request.FuenteReclutamiento) ? postulante.FuenteReclutamiento : request.FuenteReclutamiento.Trim().ToUpperInvariant();
+        if (!string.IsNullOrWhiteSpace(request.Genero))
+            postulante.Genero = request.Genero.Trim().ToUpperInvariant();
 
         if (string.Equals(modalidad, "CambioPuesto", StringComparison.OrdinalIgnoreCase))
         {
@@ -250,6 +252,7 @@ public class AdminService : IAdminUseCase
             AreaTrabajo = postulante.AreaTrabajo,
             TipoPostulante = postulante.TipoPostulante,
             FuenteReclutamiento = postulante.FuenteReclutamiento,
+            Genero = postulante.Genero,
             ProcesoId = postulante.ProcesoId,
             Encargado = postulante.Encargado ?? "Administrador RR. HH.",
             Modalidad = modalidad,

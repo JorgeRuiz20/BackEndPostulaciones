@@ -35,6 +35,7 @@ public class PostulanteController : ControllerBase
         return Ok(new
         {
             fechaNacimiento = p.FechaNacimiento?.ToString("yyyy-MM-dd"),
+            genero = p.Genero,
             formacionAcademica = p.FormacionAcademica,
             especialidad = p.Especialidad,
             celular = p.Celular,
@@ -125,6 +126,8 @@ public class PostulanteController : ControllerBase
         if (p == null) return NotFound(new { mensaje = "Postulante no encontrado." });
 
         p.FechaNacimiento = req.FechaNacimiento.Value.Date;
+        if (!string.IsNullOrWhiteSpace(req.Genero))
+            p.Genero = req.Genero.Trim().ToUpperInvariant();
         p.FormacionAcademica = req.FormacionAcademica.Trim().ToUpperInvariant();
         p.Especialidad = req.Especialidad.Trim().ToUpperInvariant();
         p.Celular = req.Celular.Trim();
@@ -214,6 +217,7 @@ public class PostulanteController : ControllerBase
 public class FichaPostulanteRequest
 {
     public DateTime? FechaNacimiento { get; set; }
+    public string? Genero { get; set; }
     public string? FormacionAcademica { get; set; }
     public string? Especialidad { get; set; }
     public string? Celular { get; set; }

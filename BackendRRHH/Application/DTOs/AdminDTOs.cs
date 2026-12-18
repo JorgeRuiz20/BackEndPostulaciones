@@ -39,6 +39,7 @@ public class ActualizarPostulanteAdminRequest
     public string? AreaTrabajo { get; set; }
     public string? TipoPostulante { get; set; }
     public string? FuenteReclutamiento { get; set; }
+    public string? Genero { get; set; }
     public string? CodigoTrabajador { get; set; }
     public string? MotivoCambio { get; set; }
     public string? AreaDestino { get; set; }

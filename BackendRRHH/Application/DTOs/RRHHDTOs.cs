@@ -8,6 +8,7 @@ public class PostulanteResumenDto
     public string? TipoPostulante { get; set; }
     public string? AreaTrabajo { get; set; }
     public string? FuenteReclutamiento { get; set; }
+    public string? Genero { get; set; }
     public DateTime? FechaNacimiento { get; set; }
     public string? FormacionAcademica { get; set; }
     public string? Especialidad { get; set; }
@@ -48,6 +49,7 @@ public class CrearPostulanteRequest
     public string? TipoPostulante { get; set; }
     public string? AreaTrabajo { get; set; }
     public string? FuenteReclutamiento { get; set; }
+    public string? Genero { get; set; }
     public DateTime? FechaNacimiento { get; set; }
     public string? FormacionAcademica { get; set; }
     public string? Especialidad { get; set; }
@@ -72,6 +74,7 @@ public class DetallePostulanteDto
     public string? TipoPostulante { get; set; }
     public string? AreaTrabajo { get; set; }
     public string? FuenteReclutamiento { get; set; }
+    public string? Genero { get; set; }
     public DateTime? FechaNacimiento { get; set; }
     public string? FormacionAcademica { get; set; }
     public string? Especialidad { get; set; }

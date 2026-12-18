@@ -189,6 +189,9 @@ using (var scope = app.Services.CreateScope())
         if (!await ExisteColumnaAsync("Postulantes", "Modalidad"))
             await EjecutarSqlAsync("ALTER TABLE `Postulantes` ADD COLUMN `Modalidad` VARCHAR(30) NOT NULL DEFAULT 'Postulante'");
 
+        if (!await ExisteColumnaAsync("Postulantes", "Genero"))
+            await EjecutarSqlAsync("ALTER TABLE `Postulantes` ADD COLUMN `Genero` VARCHAR(20) NULL");
+
         if (!await ExisteIndiceAsync("Postulantes", "IX_Postulantes_Modalidad"))
             await EjecutarSqlAsync("CREATE INDEX `IX_Postulantes_Modalidad` ON `Postulantes` (`Modalidad`)");
 

@@ -58,6 +58,7 @@ public class RRHHService : IRRHHUseCase
             var dto = new PostulanteResumenDto
             {
                 TipoPostulante = p.TipoPostulante, AreaTrabajo = p.AreaTrabajo, FuenteReclutamiento = p.FuenteReclutamiento,
+                Genero = p.Genero,
                 FechaNacimiento = p.FechaNacimiento, FormacionAcademica = p.FormacionAcademica, Especialidad = p.Especialidad,
                 Celular = p.Celular, Encargado = p.Encargado ?? "Administrador RR. HH.",
                 Modalidad = string.IsNullOrWhiteSpace(p.Modalidad) ? "Postulante" : p.Modalidad,
@@ -124,6 +125,7 @@ public class RRHHService : IRRHHUseCase
         return new DetallePostulanteDto
         {
             TipoPostulante = p.TipoPostulante, AreaTrabajo = p.AreaTrabajo, FuenteReclutamiento = p.FuenteReclutamiento,
+            Genero = p.Genero,
             FechaNacimiento = p.FechaNacimiento, FormacionAcademica = p.FormacionAcademica, Especialidad = p.Especialidad,
             Modalidad = string.IsNullOrWhiteSpace(p.Modalidad) ? "Postulante" : p.Modalidad,
             CodigoTrabajador = p.CambioPuesto?.CodigoTrabajador,
@@ -249,6 +251,7 @@ public class RRHHService : IRRHHUseCase
                 ? motivoCambio.ToUpperInvariant()
                 : request.FuenteReclutamiento?.Trim().ToUpperInvariant(),
             Modalidad = modalidad,
+            Genero = string.IsNullOrWhiteSpace(request.Genero) ? null : request.Genero.Trim().ToUpperInvariant(),
             FechaNacimiento = request.FechaNacimiento,
             FormacionAcademica = request.FormacionAcademica?.Trim().ToUpperInvariant(),
             Especialidad = request.Especialidad?.Trim().ToUpperInvariant(),
