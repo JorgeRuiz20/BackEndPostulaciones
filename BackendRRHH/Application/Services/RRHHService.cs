@@ -14,6 +14,7 @@ public class RRHHService : IRRHHUseCase
     private readonly IEvaluacionRepository _evaluacionRepo;
     private readonly ICatalogoPruebasRepository _catalogoRepo;
     private readonly IEmailService _emailService;
+    private readonly IConfiguration _configuration;
     private readonly ICatalogoAreasPuestosRepository? _areasPuestosRepo;
 
     public RRHHService(
@@ -21,12 +22,14 @@ public class RRHHService : IRRHHUseCase
         IEvaluacionRepository evaluacionRepo,
         ICatalogoPruebasRepository catalogoRepo,
         IEmailService emailService,
+        IConfiguration configuration,
         ICatalogoAreasPuestosRepository? areasPuestosRepo = null)
     {
         _postulanteRepo = postulanteRepo;
         _evaluacionRepo = evaluacionRepo;
         _catalogoRepo = catalogoRepo;
         _emailService = emailService;
+        _configuration = configuration;
         _areasPuestosRepo = areasPuestosRepo;
     }
 
@@ -127,6 +130,7 @@ public class RRHHService : IRRHHUseCase
             TipoPostulante = p.TipoPostulante, AreaTrabajo = p.AreaTrabajo, FuenteReclutamiento = p.FuenteReclutamiento,
             Genero = p.Genero,
             FechaNacimiento = p.FechaNacimiento, FormacionAcademica = p.FormacionAcademica, Especialidad = p.Especialidad,
+            Celular = p.Celular,
             Modalidad = string.IsNullOrWhiteSpace(p.Modalidad) ? "Postulante" : p.Modalidad,
             CodigoTrabajador = p.CambioPuesto?.CodigoTrabajador,
             MotivoCambio = p.CambioPuesto?.Motivo,
@@ -376,12 +380,17 @@ public class RRHHService : IRRHHUseCase
 
         if (postulante.Password.StartsWith("BLOQUEADO-", StringComparison.Ordinal))
             throw new DomainException("El acceso está bloqueado. Debe restablecerlo antes de enviar un enlace.");
-        return await EnviarAccesoAsync(postulante, string.Empty);
+        // La clave almacenada es un hash: se genera una nueva para reenviarla.
+        var nuevaPassword = ProteccionClaves.GenerarTemporal();
+        postulante.Password = ProteccionClaves.Proteger(postulante, nuevaPassword);
+        postulante.EstadoEnvioCorreo = "Pendiente";
+        await _postulanteRepo.ActualizarAsync(postulante);
+        return await EnviarAccesoAsync(postulante, nuevaPassword);
     }
 
     private async Task<bool> EnviarAccesoAsync(Postulante postulante, string claveTemporal)
     {
-        string enlace = "https://jorgeruiz20.github.io/FrontEndPostulaciones/#/";
+        string enlace = _configuration["Portal:Url"] ?? throw new InvalidOperationException("Configura Portal:Url con la dirección del portal.");
         bool enviado = await _emailService.EnviarAccesoPostulanteAsync(
             postulante.Email,
             postulante.NombreCompleto,
