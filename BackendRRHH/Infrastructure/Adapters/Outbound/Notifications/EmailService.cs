@@ -40,7 +40,7 @@ public class EmailService : IEmailService
                         </a>
                     </p>
                     <p style='font-size: 12px; color: #64748b;'>
-                        * Importante: Ingresa al portal con tu DNI y contraseña temporal. Tus credenciales tienen una vigencia de 24 horas desde el envío. Al finalizar tus evaluaciones o cerrar sesión, quedarán bloqueadas por seguridad.
+                        * Importante: Ingresa al portal con tu DNI y contraseña temporal. Tus credenciales tienen una vigencia de 24 horas y puedes volver a ingresar durante ese plazo.
                     </p>
                 </div>
             </div>";

@@ -47,7 +47,7 @@ public class AuthService : IAuthUseCase
             };
         }
 
-        if (postulante.FechaEnvioCorreo is DateTime fechaEnvio && DateTime.UtcNow > fechaEnvio.AddDays(1))
+        if (DateTime.UtcNow >= (postulante.FechaEnvioCorreo ?? postulante.FechaCreacion).AddDays(1))
         {
             return new AuthResponse
             {
@@ -197,7 +197,7 @@ public class AuthService : IAuthUseCase
             var postulante = await _postulanteRepo.ObtenerPorIdAsync(userId);
             if (postulante == null || postulante.Password.StartsWith("BLOQUEADO-", StringComparison.Ordinal))
                 return null;
-            if (postulante.FechaEnvioCorreo is DateTime fechaEnvio && DateTime.UtcNow > fechaEnvio.AddDays(1))
+            if (DateTime.UtcNow >= (postulante.FechaEnvioCorreo ?? postulante.FechaCreacion).AddDays(1))
                 return null;
 
             var jwt = _jwtGenerator.GenerarTokenPostulante(postulante.Id, postulante.Dni, postulante.NombreCompleto, postulante.TokenAcceso);

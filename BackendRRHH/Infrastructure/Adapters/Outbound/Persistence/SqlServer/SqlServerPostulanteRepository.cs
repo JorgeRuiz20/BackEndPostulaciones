@@ -23,8 +23,8 @@ public class SqlServerPostulanteRepository : IPostulanteRepository
         }
         foreach (var prueba in pruebas)
             if (prueba.FechaPausa == null) prueba.FechaPausa = ahora;
-        p.Password = $"BLOQUEADO-{Guid.NewGuid():N}";
-        p.TokenAcceso = $"USADO-{Guid.NewGuid():N}";
+        // Invalida el JWT anterior sin descartar la contraseña vigente.
+        p.TokenAcceso = Guid.NewGuid().ToString("N");
         await _context.SaveChangesAsync();
         await tx.CommitAsync();
         return true;

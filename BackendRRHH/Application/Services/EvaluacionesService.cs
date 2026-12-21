@@ -221,19 +221,6 @@ public class EvaluacionesService : IEvaluacionesPostulanteUseCase
 
         await _evaluacionRepo.ActualizarAsync(ev);
 
-        // Si completó todas las pruebas asignadas, bloquear credenciales de un solo uso
-        var todas = await _evaluacionRepo.ObtenerPorPostulanteIdAsync(postulanteId);
-        if (todas.Any() && todas.All(e => e.Estado == EstadoEvaluacion.Completado))
-        {
-            var postulante = await _postulanteRepo.ObtenerPorIdAsync(postulanteId);
-            if (postulante != null && !postulante.Password.StartsWith("BLOQUEADO-"))
-            {
-                postulante.Password = $"BLOQUEADO-FINALIZADO-{Guid.NewGuid():N}";
-                postulante.TokenAcceso = $"USADO-{Guid.NewGuid():N}";
-                await _postulanteRepo.ActualizarAsync(postulante);
-            }
-        }
-
         return true;
     }
 
