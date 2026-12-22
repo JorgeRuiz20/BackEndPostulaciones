@@ -43,6 +43,7 @@ public class SqlServerPostulanteRepository : IPostulanteRepository
             .AsNoTracking()
             .Where(p => p.Activo)
             .OrderByDescending(p => p.FechaCreacion)
+            .ThenByDescending(p => p.Id)
             .ToListAsync();
     }
 
