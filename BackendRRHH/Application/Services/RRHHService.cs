@@ -111,7 +111,11 @@ public class RRHHService : IRRHHUseCase
             lista = lista.Where(p => p.EstadoGeneral.Equals(estado.Trim(), StringComparison.OrdinalIgnoreCase)).ToList();
         }
 
-        return lista.OrderByDescending(p => p.FechaCreacion).ThenByDescending(p => p.Id).ToList();
+        return lista
+            .OrderByDescending(p => p.FechaEnvioCorreo ?? p.FechaCreacion)
+            .ThenByDescending(p => p.FechaCreacion)
+            .ThenByDescending(p => p.Id)
+            .ToList();
     }
 
     public async Task<DetallePostulanteDto?> ObtenerDetallePostulanteAsync(Guid postulanteId)
