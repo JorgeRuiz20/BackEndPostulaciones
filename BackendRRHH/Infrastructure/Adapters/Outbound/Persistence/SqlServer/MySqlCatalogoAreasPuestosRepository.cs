@@ -1,3 +1,4 @@
+using System.Text.Json;
 using BackendRRHH.Application.DTOs;
 using BackendRRHH.Application.Ports.Outbound;
 using BackendRRHH.Domain.Entities;
@@ -14,34 +15,54 @@ public class MySqlCatalogoAreasPuestosRepository : ICatalogoAreasPuestosReposito
         _db = db;
     }
 
+    private sealed class EntradaCatalogo
+    {
+        public EntradaCatalogo() { }
+        public string Area { get; set; } = string.Empty;
+        public string Puesto { get; set; } = string.Empty;
+    }
+
     public async Task<CatalogoAreasPuestosDto> ObtenerCatalogoAsync()
     {
-        var areas = await _db.AreasTrabajo
-            .AsNoTracking()
-            .Where(a => a.Activo)
-            .OrderBy(a => a.Nombre)
-            .Select(a => new AreaConPuestosDto
-            {
-                Nombre = a.Nombre,
-                Puestos = a.AreasPuestos
-                    .Where(ap => ap.Puesto.Activo)
-                    .Select(ap => ap.Puesto.Nombre)
-                    .OrderBy(n => n)
-                    .ToList()
-            })
-            .ToListAsync();
+        // El archivo contiene únicamente áreas y puestos, nunca datos de trabajadores.
+        var assembly = typeof(MySqlCatalogoAreasPuestosRepository).Assembly;
+        await using var stream = assembly.GetManifestResourceStream("BackendRRHH.Data.catalogo-perfiles.json")
+            ?? throw new InvalidOperationException("No se encontró el catálogo de áreas y puestos.");
+        var entradas = await JsonSerializer.DeserializeAsync<List<EntradaCatalogo>>(stream,
+            new JsonSerializerOptions { PropertyNameCaseInsensitive = true }) ?? new();
 
-        var todosLosPuestos = await _db.PuestosTrabajo
-            .AsNoTracking()
-            .Where(p => p.Activo)
-            .OrderBy(p => p.Nombre)
-            .Select(p => p.Nombre)
-            .ToListAsync();
+        var areas = new Dictionary<string, HashSet<string>>(StringComparer.OrdinalIgnoreCase);
+        var puestos = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        void Agregar(string? area, string? puesto)
+        {
+            var a = area?.Trim();
+            var p = puesto?.Trim();
+            if (!string.IsNullOrEmpty(p)) puestos.Add(p);
+            if (string.IsNullOrEmpty(a)) return;
+            if (!areas.TryGetValue(a, out var lista)) areas[a] = lista = new(StringComparer.OrdinalIgnoreCase);
+            if (!string.IsNullOrEmpty(p)) lista.Add(p);
+        }
+        foreach (var entrada in entradas) Agregar(entrada.Area, entrada.Puesto);
 
+        // Conservar los valores ya usados en expedientes, incluidos registros históricos.
+        var historicos = await _db.Postulantes.AsNoTracking()
+            .Select(p => new { p.AreaTrabajo, p.Puesto }).ToListAsync();
+        foreach (var p in historicos) Agregar(p.AreaTrabajo, p.Puesto);
+        var cambios = await _db.CambiosPuesto.AsNoTracking()
+            .Select(c => new { c.AreaActual, c.PuestoActual, c.AreaDestino, c.PuestoDestino }).ToListAsync();
+        foreach (var c in cambios)
+        {
+            Agregar(c.AreaActual, c.PuestoActual);
+            Agregar(c.AreaDestino, c.PuestoDestino);
+        }
         return new CatalogoAreasPuestosDto
         {
-            Areas = areas,
-            TodosLosPuestos = todosLosPuestos
+            Areas = areas.OrderBy(a => a.Key).Select(a => new AreaConPuestosDto
+            {
+                Nombre = a.Key,
+                Puestos = a.Value.OrderBy(p => p).ToList()
+            }).ToList(),
+            TodosLosPuestos = puestos.OrderBy(p => p).ToList()
         };
     }
 
