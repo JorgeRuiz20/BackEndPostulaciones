@@ -108,6 +108,45 @@ public class EmailService : IEmailService
         }
     }
 
+    public async Task<bool> EnviarRechazoSolicitudAsync(string emailDestino, string nombrePostulante, string puesto, string areaTrabajo, string motivoRechazo, int rechazosConsecutivos, DateTime? bloqueoHasta)
+    {
+        string avisoBloqueo = bloqueoHasta.HasValue
+            ? $@"<div style='background-color: #fff7ed; border: 1px solid #fdba74; border-radius: 8px; padding: 14px; margin: 18px 0; color: #9a3412;'>
+                    <strong>Aviso importante:</strong> Al registrar {rechazosConsecutivos} solicitudes rechazadas consecutivas, tu DNI contará con una pausa temporal para nuevas postulaciones hasta el <strong>{bloqueoHasta.Value.AddHours(-5):dd/MM/yyyy HH:mm}</strong> (hora Perú). Si consideras que se trata de un error, comunícate con Recursos Humanos.
+                 </div>"
+            : string.Empty;
+
+        string cuerpoHtml = $@"
+            <div style='font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto; border: 1px solid #e2e8f0; border-radius: 10px; overflow: hidden;'>
+                <div style='background-color: #F58426; color: #ffffff; padding: 20px; text-align: center;'>
+                    <h2 style='margin: 0; letter-spacing: 1.5px;'>HIALPESA | PORTAL DE RECLUTAMIENTO</h2>
+                </div>
+                <div style='padding: 25px; color: #1e293b;'>
+                    <p>Estimado(a) <strong>{WebUtility.HtmlEncode(nombrePostulante)}</strong>,</p>
+                    <p>Agradecemos tu interés en formar parte de <strong>HIALPESA</strong> para el puesto de <strong>{WebUtility.HtmlEncode(puesto)}</strong> ({WebUtility.HtmlEncode(areaTrabajo)}).</p>
+                    <p>En esta oportunidad, el equipo de Recursos Humanos no ha aprobado tu solicitud de evaluación por el siguiente motivo:</p>
+                    <div style='background-color: #f8fafc; border-left: 4px solid #F58426; border-radius: 6px; padding: 14px 16px; margin: 18px 0;'>
+                        {WebUtility.HtmlEncode(motivoRechazo)}
+                    </div>
+                    {avisoBloqueo}
+                    <p style='font-size: 13px; color: #64748b;'>
+                        Te agradecemos nuevamente por tu tiempo y te deseamos éxitos en tus próximos proyectos profesionales.
+                    </p>
+                </div>
+            </div>";
+
+        try
+        {
+            await EnviarAsync(emailDestino, nombrePostulante, "HIALPESA - Actualización sobre tu solicitud de postulación", cuerpoHtml);
+            return true;
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "No se pudo enviar el correo de rechazo de solicitud por Brevo.");
+            return false;
+        }
+    }
+
     public async Task<string> EnviarAsync(string destinatario, string nombre, string asunto, string html)
     {
         var key = _config["BREVO_APIKEY"] ?? throw new InvalidOperationException("BREVO_APIKEY no configurado.");

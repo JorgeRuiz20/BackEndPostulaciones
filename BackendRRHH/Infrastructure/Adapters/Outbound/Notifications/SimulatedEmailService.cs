@@ -22,4 +22,10 @@ public class SimulatedEmailService : IEmailService
         _logger.LogInformation("Envío simulado de usuario interno: no se ha enviado ningún correo real.");
         return Task.FromResult(false);
     }
+
+    public Task<bool> EnviarRechazoSolicitudAsync(string emailDestino, string nombrePostulante, string puesto, string areaTrabajo, string motivoRechazo, int rechazosConsecutivos, DateTime? bloqueoHasta)
+    {
+        _logger.LogInformation("Envío simulado de rechazo de solicitud: no se ha enviado ningún correo real.");
+        return Task.FromResult(false);
+    }
 }

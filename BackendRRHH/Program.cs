@@ -123,6 +123,12 @@ builder.Services.AddRateLimiter(options =>
     options.AddPolicy("inicio-sesion", context => RateLimitPartition.GetFixedWindowLimiter(
         context.Connection.RemoteIpAddress?.ToString() ?? "desconocida",
         _ => new FixedWindowRateLimiterOptions { PermitLimit = 10, Window = TimeSpan.FromMinutes(1), QueueLimit = 0 }));
+    options.AddPolicy("validar-dni", context => RateLimitPartition.GetFixedWindowLimiter(
+        context.Connection.RemoteIpAddress?.ToString() ?? "desconocida",
+        _ => new FixedWindowRateLimiterOptions { PermitLimit = 20, Window = TimeSpan.FromMinutes(1), QueueLimit = 0 }));
+    options.AddPolicy("postulacion-publica", context => RateLimitPartition.GetFixedWindowLimiter(
+        context.Connection.RemoteIpAddress?.ToString() ?? "desconocida",
+        _ => new FixedWindowRateLimiterOptions { PermitLimit = 5, Window = TimeSpan.FromMinutes(1), QueueLimit = 0 }));
 });
 
 // MySQL local; no se utiliza la conexión anterior de SQL Server.
@@ -153,6 +159,7 @@ builder.Services.AddScoped<IEvaluacionesPostulanteUseCase, EvaluacionesService>(
 builder.Services.AddScoped<IRRHHUseCase, RRHHService>();
 builder.Services.AddScoped<IAdminUseCase, AdminService>();
 builder.Services.AddScoped<ICatalogoUseCase, CatalogoService>();
+builder.Services.AddScoped<ISolicitudesUseCase, SolicitudesService>();
 
 var app = builder.Build();
 
@@ -238,6 +245,31 @@ using (var scope = app.Services.CreateScope())
                     : $"{colType} NOT NULL";
             }
         }
+
+        await EjecutarSqlAsync(@"
+            CREATE TABLE IF NOT EXISTS `SolicitudesPostulacion` (
+              `Id` CHAR(36) NOT NULL PRIMARY KEY,
+              `Dni` VARCHAR(20) NOT NULL,
+              `Nombres` VARCHAR(120) NOT NULL,
+              `Apellidos` VARCHAR(120) NOT NULL,
+              `Email` VARCHAR(180) NOT NULL,
+              `Genero` VARCHAR(20) NULL,
+              `TipoPostulante` VARCHAR(30) NOT NULL,
+              `AreaTrabajo` VARCHAR(150) NOT NULL,
+              `Puesto` VARCHAR(150) NOT NULL,
+              `FuenteReclutamiento` VARCHAR(80) NOT NULL,
+              `Estado` VARCHAR(20) NOT NULL DEFAULT 'Pendiente',
+              `MotivoRechazo` VARCHAR(600) NULL,
+              `RechazosConsecutivos` INT NOT NULL DEFAULT 0,
+              `BloqueoHasta` DATETIME(6) NULL,
+              `RevisadoPorUsuarioId` CHAR(36) NULL,
+              `RevisadoPorNombre` VARCHAR(160) NULL,
+              `FechaSolicitud` DATETIME(6) NOT NULL,
+              `FechaRevision` DATETIME(6) NULL,
+              `PostulanteCreadoId` CHAR(36) NULL,
+              INDEX `IX_SolicitudesPostulacion_Dni_Estado` (`Dni`, `Estado`),
+              INDEX `IX_SolicitudesPostulacion_FechaSolicitud` (`FechaSolicitud`)
+            ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;");
 
         await EjecutarSqlAsync($@"
             CREATE TABLE IF NOT EXISTS `CambiosPuesto` (
